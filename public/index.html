@@ -1,0 +1,539 @@
+﻿<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#064e3b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>FC 한국 | 사내동아리 일정 투표 & 활동 장소 안내</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- 별도 로그인 화면 (최초 진입 게이트) -->
+  <section id="loginScreen" class="login-screen">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="login-logo" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none">
+            <circle cx="18" cy="18" r="16" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="2.2"/>
+            <polygon points="18,9 25,14 22.5,23 13.5,23 11,14" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity="0.22"/>
+          </svg>
+        </div>
+        <div>
+          <span class="brand-sub">사내동아리 포털</span>
+          <h1>FC 한국 로그인</h1>
+          <p>사번과 이름을 입력해야 일정 투표 및 활동 장소 페이지에 입장할 수 있습니다.</p>
+        </div>
+      </div>
+
+      <form id="loginForm" class="login-form">
+        <div class="form-group">
+          <label for="loginEmpId">사번 <span class="req">*</span></label>
+          <input type="text" id="loginEmpId" required placeholder="예: 20260101" maxlength="30" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label for="loginName">이름 <span class="req">*</span></label>
+          <input type="text" id="loginName" required placeholder="예: 홍길동" maxlength="30" autocomplete="off" />
+        </div>
+        <div id="loginErrorBox" class="form-error-box hidden" role="alert"></div>
+        <button type="submit" class="btn btn-primary login-submit-btn">입장하여 투표 참여하기 →</button>
+      </form>
+
+      <div class="login-footnote">
+        * 입력하신 사번과 이름으로 투표가 기록되며, 추후 수정 시 사번 재확인에 사용됩니다.
+      </div>
+    </div>
+  </section>
+
+  <div id="appShell" class="app-shell hidden">
+    <!-- 상단 네비게이션 -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand" id="brandHome" role="button" tabindex="0">
+          <div class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 36 36" fill="none">
+              <circle cx="18" cy="18" r="16" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="2.2"/>
+              <polygon points="18,9 25,14 22.5,23 13.5,23 11,14" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity="0.22"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">FC 한국 <span class="brand-sub">사내동아리 포털</span></div>
+            <div class="brand-desc">실시간 일정 투표 · 활동 장소 상세 안내</div>
+          </div>
+        </div>
+
+        <nav class="main-nav" aria-label="주 메뉴">
+          <button type="button" class="nav-tab active" data-tab="schedules">
+            <span class="nav-icon">🗳️</span>
+            <span>일정 투표 · 실시간 현황</span>
+          </button>
+          <button type="button" class="nav-tab" data-tab="ranking">
+            <span class="nav-icon">🏆</span>
+            <span>회원별 누적 실적</span>
+          </button>
+                    <button type="button" class="nav-tab" data-tab="orders">
+            <span class="nav-icon">🛍️</span>
+            <span>용품 구입</span>
+          </button>
+          <button type="button" class="nav-tab" data-tab="venues">
+            <span class="nav-icon">📍</span>
+            <span>활동 장소 안내</span>
+          </button>
+        </nav>
+
+        <div class="topbar-actions">
+          <div class="live-badge" id="liveBadge" title="Server-Sent Events 실시간 동기화 상태">
+            <span class="live-dot"></span>
+            <span id="liveStatusText">LIVE 연결 중</span>
+            <span class="live-count" id="liveClientCount">1명 접속</span>
+          </div>
+          <div class="profile-chip static-chip" id="userBadge">
+            <span class="profile-avatar" id="profileAvatar">?</span>
+            <span class="profile-label">
+              <strong id="profileNameLabel">-</strong>
+              <small id="profileDeptLabel">-</small>
+            </span>
+          </div>
+          <button type="button" class="btn btn-sm btn-logout" id="logoutBtn" title="다른 사번으로 다시 로그인">로그아웃</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 메인 콘텐츠 -->
+    <main class="main-content">
+      <!-- 탭 1: 일정 투표 & 실시간 현황 -->
+      <section id="tab-schedules" class="tab-panel active">
+        <div class="section-header">
+          <div>
+            <h1>일정 투표 &amp; 실시간 현황</h1>
+            <p class="section-subtitle">가능한 날짜에 투표하면 모든 회원 화면에 실시간으로 현황이 반영됩니다.</p>
+          </div>
+          <div class="header-controls">
+            <div class="filter-pills" id="scheduleFilters">
+              <button type="button" class="pill active" data-filter="all">전체</button>
+              <button type="button" class="pill" data-filter="open">투표중</button>
+              <button type="button" class="pill" data-filter="confirmed">확정됨</button>
+              <button type="button" class="pill" data-filter="closed">마감</button>
+            </div>
+            <button type="button" class="btn btn-primary" id="openNewScheduleBtn">+ 새 일정 투표</button>
+          </div>
+        </div>
+
+        <!-- 실시간 KPI 요약 -->
+        <div class="stats-grid" id="statsGrid"></div>
+
+        <!-- 회원별 누적 실적 요약 위젯 -->
+        <div id="rankingPreviewBox" class="ranking-preview-box"></div>
+
+        <!-- 일정 목록 -->
+        <div class="schedules-list" id="schedulesList"></div>
+      </section>
+
+            <!-- 탭 2: 회원별 누적 실적 -->
+      <section id="tab-ranking" class="tab-panel">
+        <div class="section-header">
+          <div>
+            <h1>회원별 참여 누적 실적</h1>
+            <p class="section-subtitle">확정된 일정의 투표에 참여한 회원들의 누적 참여 횟수 및 랭킹 현황입니다. (확정 일정 기준)</p>
+          </div>
+          <div class="header-controls">
+            <div class="search-input-wrap">
+              <span class="search-icon">🔍</span>
+              <input type="text" id="rankingSearchInput" class="ranking-search-field" placeholder="회원 이름 또는 사번 검색..." />
+            </div>
+          </div>
+        </div>
+
+        <div id="rankingFullContainer"></div>
+      </section>
+
+<!-- 탭 3: 활동 장소 안내 -->
+      <section id="tab-venues" class="tab-panel">
+        <div class="section-header">
+          <div>
+            <h1>활동 장소 안내</h1>
+            <p class="section-subtitle">구장 주소, 찾아오는 길, 주차·샤워 시설 안내 및 현장 사진을 확인하고 관리할 수 있습니다.</p>
+          </div>
+          <div class="header-controls">
+            <button type="button" class="btn btn-primary" id="openNewVenueBtn">+ 새 활동 장소 등록</button>
+          </div>
+        </div>
+
+        <!-- 장소 선택 카드 바 -->
+        <div class="venue-selector-grid" id="venueSelectorGrid"></div>
+
+        <!-- 선택된 장소 상세 안내 -->
+        <div id="venueDetailContainer"></div>
+      </section>
+    
+      <!-- 용품 구입 탭 -->
+      <section id="tab-orders" class="tab-panel">
+        <div class="section-header">
+          <div>
+            <h1>🛍️ 용품 구입 및 신청</h1>
+            <p class="section-subtitle">유니폼 구입, 우수회원 신청, 축구 용품 신청을 접수하고 마킹(이름/등번호) 등을 요청할 수 있습니다.</p>
+          </div>
+        </div>
+
+        <div class="orders-main-grid">
+          <!-- 좌측: 신청 폼 카드 -->
+          <div class="card order-form-card">
+            <div class="card-header">
+              <h2 class="card-title">📝 용품 신청서 작성</h2>
+              <span class="badge badge-open">실시간 접수중</span>
+            </div>
+
+            <form id="orderForm" class="order-form-body">
+              <!-- 신청자 정보 (초기 로그인 정보 자동 연동) -->
+              <div class="form-row">
+                <div class="form-group flex-1">
+                  <label for="orderApplicantName">이름 <span class="req">*</span></label>
+                  <input type="text" id="orderApplicantName" readonly required class="input-readonly" title="로그인된 회원 이름입니다.">
+                </div>
+                <div class="form-group flex-1">
+                  <label for="orderApplicantId">사번 <span class="req">*</span></label>
+                  <input type="text" id="orderApplicantId" readonly required class="input-readonly" title="로그인된 회원 사번입니다.">
+                </div>
+              </div>
+              <p class="form-hint-text">💡 첫 화면에서 로그인한 회원 정보(이름, 사번)가 자동으로 입력됩니다.</p>
+
+              <!-- 신청 아이템 유형 (3가지 옵션) -->
+              <div class="form-group">
+                <label>신청 아이템 유형 <span class="req">*</span></label>
+                <div class="item-type-cards-group" id="itemTypeCardsGroup">
+                  <label class="item-type-pill active">
+                    <input type="radio" name="orderItemType" value="유니폼 구입" checked>
+                    <span class="item-pill-icon">👕</span>
+                    <span class="item-pill-text">유니폼 구입</span>
+                  </label>
+                  <label class="item-type-pill">
+                    <input type="radio" name="orderItemType" value="우수회원 신청">
+                    <span class="item-pill-icon">⭐</span>
+                    <span class="item-pill-text">우수회원 신청</span>
+                  </label>
+                  <label class="item-type-pill">
+                    <input type="radio" name="orderItemType" value="축구 용품 신청">
+                    <span class="item-pill-icon">⚽</span>
+                    <span class="item-pill-text">축구 용품 신청</span>
+                  </label>
+                </div>
+
+                <!-- 유니폼 선택 시 디자인 미리보기 배너 -->
+                <!-- 유니폼 선택 시 디자인 및 실측 사이즈 미리보기 배너 -->
+                <div id="uniformPreviewBox" class="uniform-preview-card">
+                  <div class="uniform-preview-header">
+                    <div class="uniform-tab-switch">
+                      <button type="button" class="uniform-tab-btn active" data-uniform-view="design">
+                        👕 디자인 미리보기
+                      </button>
+                      <button type="button" class="uniform-tab-btn" data-uniform-view="size">
+                        📏 실측 사이즈표
+                      </button>
+                    </div>
+                    <button type="button" class="btn btn-xs btn-outline uniform-zoom-btn" id="openUniformZoomBtn">
+                      🔍 크게보기
+                    </button>
+                  </div>
+
+                  <!-- 디자인 미리보기 뷰 -->
+                  <div id="uniformDesignView" class="uniform-view-panel">
+                    <div class="uniform-image-container" id="uniformImgContainer" title="클릭하여 원본 크게보기">
+                      <img src="/assets/uniform_sample.png" alt="FC HANKOOK 공식 유니폼" class="uniform-preview-img" id="uniformPreviewImg" />
+                      <div class="uniform-image-overlay">
+                        <span>🔍 클릭하여 크게보기</span>
+                      </div>
+                    </div>
+                    <div class="uniform-preview-info">
+                      <div class="uniform-info-item">
+                        <span class="uniform-info-dot"></span>
+                        <span>블랙 바디 & 중앙 화이트 스트라이프 / HANKOOK 공식 로고</span>
+                      </div>
+                      <div class="uniform-info-item highlight">
+                        <span>💡 <strong>마킹 신청:</strong> 유니폼에 새길 영문/한글 이름 및 희망 등번호는 아래 <strong>[비고]</strong>란에 기재해 주세요.</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 실측 사이즈표 뷰 -->
+                  <div id="uniformSizeView" class="uniform-view-panel hidden">
+                    <div class="uniform-image-container size-chart-container" id="uniformSizeImgContainer" title="클릭하여 원본 크게보기">
+                      <img src="/assets/uniform_size_chart.png" alt="유니폼 상의 실측 사이즈표" class="uniform-size-chart-img" id="uniformSizeChartImg" />
+                      <div class="uniform-image-overlay">
+                        <span>🔍 클릭하여 크게보기</span>
+                      </div>
+                    </div>
+                    <div class="uniform-preview-info">
+                      <div class="uniform-info-item">
+                        <span class="uniform-info-dot"></span>
+                        <span>성인용 상의 기준 (단위: cm) - 총기장 / 가슴단면 / 소매길이 실측</span>
+                      </div>
+                      <div class="uniform-info-item highlight">
+                        <span>📏 <strong>사이즈 가이드:</strong> 90(S)부터 120(4XL)까지 실측 치수를 확인 후 주문해 주세요.</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 수량 & 사이즈 -->
+              <div class="form-row">
+                <div class="form-group flex-1">
+                  <label for="orderQuantity">수량 <span class="req">*</span></label>
+                  <input type="number" id="orderQuantity" min="1" max="99" value="1" required>
+                </div>
+                <div class="form-group flex-2">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <label for="orderSizeSelect" style="margin-bottom:0;">사이즈 선택 <span class="req">*</span></label>
+                    <button type="button" id="openSizeChartLink" style="font-size:0.78rem; color:var(--primary); font-weight:700; background:none; border:none; cursor:pointer; padding:0; display:flex; align-items:center; gap:2px;">
+                      <span>📏 실측 사이즈표 보기</span>
+                    </button>
+                  </div>
+                  <select id="orderSizeSelect" required>
+                    <option value="">-- 사이즈 선택 --</option>
+                    <option value="90(S)">90(S)</option>
+                    <option value="95(M)">95(M)</option>
+                    <option value="100(L)">100(L)</option>
+                    <option value="105(XL)">105(XL)</option>
+                    <option value="110(XXL)">110(XXL)</option>
+                    <option value="115(3XL)">115(3XL)</option>
+                    <option value="120(4XL)">120(4XL)</option>
+                    <option value="기타">기타 (직접 입력)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- 기타 사이즈 직접 입력 필드 (기타 선택 시 노출) -->
+              <div class="form-group hidden" id="orderCustomSizeGroup">
+                <label for="orderCustomSizeInput">기타 사이즈/규격 직접 입력 <span class="req">*</span></label>
+                <input type="text" id="orderCustomSizeInput" placeholder="원하시는 사이즈나 규격을 입력하세요 (예: 125, 아동용 15호, 프리사이즈 등)">
+              </div>
+
+              <!-- 비고란 -->
+              <div class="form-group">
+                <label for="orderNotesInput">비고 (유니폼 마킹 이름, 등번호, 요청사항 등)</label>
+                <textarea id="orderNotesInput" rows="3" placeholder="유니폼에 들어갈 영문/한글 이름(예: H.S. KIM), 희망 등번호 또는 기타 요청사항을 입력해 주세요."></textarea>
+              </div>
+
+              <div class="form-submit-row">
+                <button type="submit" class="btn btn-primary btn-block" id="orderSubmitBtn">
+                  🛍️ 신청서 제출하기
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 우측: 신청 현황 및 내역 -->
+          <div class="orders-history-column">
+            <!-- 요약 통계 카드 -->
+            <div class="orders-kpi-grid" id="ordersKpiGrid">
+              <!-- KPI 카드 동적 렌더링 -->
+            </div>
+
+            <!-- 신청 내역 카드 -->
+            <div class="card orders-list-card">
+              <div class="card-header">
+                <div class="orders-list-header-left">
+                  <h2 class="card-title">📋 실시간 신청 현황</h2>
+                  <span class="badge badge-type" id="ordersCountBadge">0건</span>
+                </div>
+                <div class="orders-tab-toggle" id="ordersFilterToggle">
+                  <button type="button" class="btn btn-xs btn-outline active" data-order-view="all">전체 내역</button>
+                  <button type="button" class="btn btn-xs btn-outline" data-order-view="mine">내 신청만</button>
+                </div>
+              </div>
+              <div class="orders-table-wrapper" id="ordersTableWrapper">
+                <!-- 테이블 동적 렌더링 -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <!-- 모달: 투표 수정 시 사번 재확인 -->
+  <div class="modal-backdrop hidden" id="verifyEmpModal">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3>투표 수정을 위한 사번 확인</h3>
+        <button type="button" class="icon-btn" data-close="verifyEmpModal">✕</button>
+      </div>
+      <form id="verifyEmpForm" class="modal-body">
+        <p class="help-text" id="verifyEmpPrompt">데이터 중복과 오입력을 방지하기 위해 본인의 사번을 다시 입력해 주세요.</p>
+        <div class="form-group">
+          <label for="verifyEmpIdInput">사번 재입력 <span class="req">*</span></label>
+          <input type="text" id="verifyEmpIdInput" required placeholder="로그인 시 입력한 사번" maxlength="30" autocomplete="off" />
+        </div>
+        <div id="verifyEmpError" class="form-error-box hidden" role="alert"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="verifyEmpModal">취소</button>
+          <button type="submit" class="btn btn-primary">사번 확인 후 수정하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 모달: 새 일정 투표 만들기 -->
+  <div class="modal-backdrop hidden" id="scheduleModal">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3 id="scheduleModalTitle">새 일정 투표 만들기</h3>
+        <button type="button" class="icon-btn" data-close="scheduleModal">✕</button>
+      </div>
+      <form id="scheduleForm" class="modal-body">
+        <input type="hidden" id="schedEditId" />
+        <div class="form-row">
+          <div class="form-group flex-2">
+            <label for="schedTitle">일정 제목 <span class="req">*</span></label>
+            <input type="text" id="schedTitle" required placeholder="예: 12월 3주차 정기 풋살" maxlength="80" />
+          </div>
+          <div class="form-group flex-1">
+            <label for="schedType">활동 유형</label>
+            <select id="schedType">
+              <option value="정기 모임">정기 모임</option>
+              <option value="친선 경기">친선 경기</option>
+              <option value="연습/트레이닝">연습/트레이닝</option>
+              <option value="회식/친목">회식/친목</option>
+              <option value="대회/토너먼트">대회/토너먼트</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="schedVenue">활동 장소</label>
+            <select id="schedVenue"></select>
+          </div>
+          <div class="form-group flex-1">
+            <label for="schedDeadline">투표 마감 일시</label>
+            <input type="text" id="schedDeadline" placeholder="예: 2026-12-15 18:00" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="schedDesc">상세 공지 / 설명</label>
+          <textarea id="schedDesc" rows="2" placeholder="참가비, 준비물, 뒷풀이 여부 등 안내사항을 적어주세요."></textarea>
+        </div>
+
+        <div class="options-builder">
+          <div class="options-builder-header">
+            <label>날짜 / 시간 후보 <span class="req">*</span></label>
+            <div class="options-builder-actions">
+              <button type="button" class="btn btn-sm btn-primary" id="toggleCalendarPickerBtn">📅 달력에서 날짜 추가</button>
+              <button type="button" class="btn btn-sm btn-outline" id="addOptionRowBtn">+ 직접 입력</button>
+            </div>
+          </div>
+          <div id="inlineCalendarPicker" class="calendar-picker hidden" aria-label="일정 후보 선택 달력"></div>
+          <div id="optionRowsContainer" class="option-rows"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="scheduleModal">취소</button>
+          <button type="submit" class="btn btn-primary" id="schedSubmitBtn">투표 오픈하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 모달: 활동 장소 등록/수정 -->
+  <div class="modal-backdrop hidden" id="venueModal">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="venueModalTitle">새 활동 장소 등록</h3>
+        <button type="button" class="icon-btn" data-close="venueModal">✕</button>
+      </div>
+      <form id="venueForm" class="modal-body">
+        <input type="hidden" id="venueEditId" />
+        <div class="form-row">
+          <div class="form-group flex-2">
+            <label for="vName">장소명 <span class="req">*</span></label>
+            <input type="text" id="vName" required placeholder="예: 판교 테크노밸리 풋살파크 (A구장)" />
+          </div>
+          <div class="form-group flex-1">
+            <label for="vCategory">장소 유형</label>
+            <select id="vCategory">
+              <option value="야외 풋살장">야외 풋살장</option>
+              <option value="실내 풋살장">실내 풋살장</option>
+              <option value="축구/대형구장">축구/대형구장</option>
+              <option value="실내체육관">실내체육관</option>
+              <option value="모임/회식 장소">모임/회식 장소</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="vAddress">도로명 / 지번 주소 <span class="req">*</span></label>
+            <input type="text" id="vAddress" required placeholder="예: 경기도 성남시 분당구 판교로 255" />
+          </div>
+          <div class="form-group flex-1">
+            <label for="vDetailAddress">상세 위치 (층수 / 동 / 출입구)</label>
+            <input type="text" id="vDetailAddress" placeholder="예: 혁신파크 5층 옥상 A구장" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="vSummary">한 줄 소개</label>
+          <input type="text" id="vSummary" placeholder="예: 사옥 도보 10분 거리, 야간 조명 완비 인조잔디 구장" />
+        </div>
+        <div class="form-group">
+          <label for="vDescription">장소 상세 설명</label>
+          <textarea id="vDescription" rows="3" placeholder="구장 크기, 잔디 상태, 주변 환경 등 상세한 안내를 입력하세요."></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="vTransit">대중교통 안내</label>
+            <textarea id="vTransit" rows="2" placeholder="지하철역 출구, 버스 노선 및 하차 정류장"></textarea>
+          </div>
+          <div class="form-group flex-1">
+            <label for="vParking">주차 안내</label>
+            <textarea id="vParking" rows="2" placeholder="주차장 위치, 무료 주차 시간 및 등록 방법"></textarea>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="vFacilities">시설 및 편의사항 (쉼표로 구분)</label>
+          <input type="text" id="vFacilities" placeholder="예: 인조잔디, LED 야간조명, 샤워실, 3시간 무료주차, 팀조끼 대여" />
+        </div>
+        <div class="form-row">
+          <div class="form-group flex-2">
+            <label for="vNotice">준비물 &amp; 이용 수칙</label>
+            <input type="text" id="vNotice" placeholder="예: 스터드 축구화 금지, TF 풋살화 착용 필수" />
+          </div>
+          <div class="form-group flex-1">
+            <label for="vContact">담당자 / 문의처</label>
+            <input type="text" id="vContact" placeholder="예: 총무 김민수 / 031-700-1234" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="venueModal">취소</button>
+          <button type="submit" class="btn btn-primary">저장하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 모달: 일정 확정 선택 -->
+  <div class="modal-backdrop hidden" id="confirmModal">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3>최종 일정 확정</h3>
+        <button type="button" class="icon-btn" data-close="confirmModal">✕</button>
+      </div>
+      <div class="modal-body" id="confirmModalBody"></div>
+    </div>
+  </div>
+
+  <!-- 라이트박스: 사진 크게 보기 -->
+  <div class="modal-backdrop hidden" id="lightboxModal">
+    <div class="lightbox-card">
+      <button type="button" class="lightbox-close" data-close="lightboxModal">✕</button>
+      <img id="lightboxImg" src="" alt="활동 장소 확대 사진" />
+      <div class="lightbox-caption" id="lightboxCaption"></div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

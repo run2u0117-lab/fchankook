@@ -1,0 +1,745 @@
+const sqlite3 = require('sqlite3').verbose();
+const path = require('path');
+
+const DB_PATH = path.join(__dirname, 'fchankook.db');
+const db = new sqlite3.Database(DB_PATH);
+
+function run(sql, params = []) {
+    return new Promise((resolve, reject) => {
+        db.run(sql, params, function (err) {
+            if (err) return reject(err);
+            resolve({ lastID: this.lastID, changes: this.changes });
+        });
+    });
+}
+
+function get(sql, params = []) {
+    return new Promise((resolve, reject) => {
+        db.get(sql, params, (err, row) => {
+            if (err) return reject(err);
+            resolve(row);
+        });
+    });
+}
+
+function all(sql, params = []) {
+    return new Promise((resolve, reject) => {
+        db.all(sql, params, (err, rows) => {
+            if (err) return reject(err);
+            resolve(rows);
+        });
+    });
+}
+
+async function initDatabase() {
+    await run('PRAGMA foreign_keys = ON');
+
+    await run(`
+        CREATE TABLE IF NOT EXISTS venues (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL DEFAULT '풋살장',
+            address TEXT NOT NULL,
+            detail_address TEXT DEFAULT '',
+            summary TEXT DEFAULT '',
+            description TEXT DEFAULT '',
+            transit_info TEXT DEFAULT '',
+            parking_info TEXT DEFAULT '',
+            facilities TEXT DEFAULT '[]',
+            notice TEXT DEFAULT '',
+            contact TEXT DEFAULT '',
+            map_url TEXT DEFAULT '',
+            created_at TEXT DEFAULT (datetime('now', 'localtime'))
+        )
+    `);
+
+    await run(`
+        CREATE TABLE IF NOT EXISTS venue_photos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            venue_id INTEGER NOT NULL,
+            image_url TEXT NOT NULL,
+            caption TEXT DEFAULT '',
+            is_cover INTEGER DEFAULT 0,
+            sort_order INTEGER DEFAULT 0,
+            created_at TEXT DEFAULT (datetime('now', 'localtime')),
+            FOREIGN KEY (venue_id) REFERENCES venues(id) ON DELETE CASCADE
+        )
+    `);
+
+    await run(`
+        CREATE TABLE IF NOT EXISTS schedules (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            activity_type TEXT NOT NULL DEFAULT '정기 모임',
+            description TEXT DEFAULT '',
+            venue_id INTEGER,
+            deadline TEXT DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'open',
+            confirmed_option_id INTEGER,
+            created_by TEXT DEFAULT '운영진',
+            created_at TEXT DEFAULT (datetime('now', 'localtime')),
+            FOREIGN KEY (venue_id) REFERENCES venues(id) ON DELETE SET NULL
+        )
+    `);
+
+    await run(`
+        CREATE TABLE IF NOT EXISTS schedule_options (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            schedule_id INTEGER NOT NULL,
+            event_date TEXT NOT NULL,
+            start_time TEXT NOT NULL,
+            end_time TEXT NOT NULL,
+            label TEXT DEFAULT '',
+            FOREIGN KEY (schedule_id) REFERENCES schedules(id) ON DELETE CASCADE
+        )
+    `);
+
+    await run(`
+        CREATE TABLE IF NOT EXISTS members (
+            employee_id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            department TEXT DEFAULT '',
+            created_at TEXT DEFAULT (datetime('now', 'localtime')),
+            updated_at TEXT DEFAULT (datetime('now', 'localtime'))
+        )
+    `);
+
+    await run(`
+        CREATE TABLE IF NOT EXISTS votes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            schedule_id INTEGER NOT NULL,
+            option_id INTEGER NOT NULL,
+            employee_id TEXT NOT NULL DEFAULT '',
+            member_name TEXT NOT NULL,
+            department TEXT DEFAULT '',
+            status TEXT NOT NULL CHECK(status IN ('attending', 'maybe', 'absent')),
+            comment TEXT DEFAULT '',
+            updated_at TEXT DEFAULT (datetime('now', 'localtime')),
+            UNIQUE(option_id, employee_id),
+            FOREIGN KEY (schedule_id) REFERENCES schedules(id) ON DELETE CASCADE,
+            FOREIGN KEY (option_id) REFERENCES schedule_options(id) ON DELETE CASCADE
+        )
+    `);
+
+    
+    await run(`
+        CREATE TABLE IF NOT EXISTS orders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_type TEXT NOT NULL,
+            quantity INTEGER NOT NULL DEFAULT 1,
+            size TEXT NOT NULL,
+            name TEXT NOT NULL,
+            employee_id TEXT NOT NULL,
+            notes TEXT DEFAULT '',
+            status TEXT DEFAULT '신청완료',
+            created_at TEXT DEFAULT (datetime('now', 'localtime')),
+            updated_at TEXT DEFAULT (datetime('now', 'localtime'))
+        )
+    `);
+
+    await migrateVotesTableIfNeeded();
+
+    const existingVenues = await get('SELECT COUNT(*) AS count FROM venues');
+    if (existingVenues.count === 0) {
+        await seedInitialData();
+    }
+}
+
+async function seedInitialData() {
+    // 1. 초기 활동 장소 3곳 시드
+    const v1 = await run(
+        `INSERT INTO venues (name, category, address, detail_address, summary, description, transit_info, parking_info, facilities, notice, contact)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+            '판교 테크노밸리 풋살파크 (A구장)',
+            '야외 풋살장',
+            '경기도 성남시 분당구 판교로 255',
+            '혁신파크 옥상층 5F A구장 (동측 엘리베이터 이용)',
+            '사옥에서 도보 10분 거리, 야간 LED 조명이 완비된 6:6 인조잔디 구장',
+            '퇴근 후 평일 야간 모임에 가장 접근성이 좋은 대표 구장입니다. 2025년 하반기 인조잔디 교체 완료로 쿠션감이 뛰어나며, 구장 옆 대기 벤치와 냉온수기가 구비되어 있습니다.',
+            '신분당선 판교역 1번 출구 도보 12분 / 버스 101, 390번 "테크노육교" 정류장 하차',
+            '건물 지하 1~3층 주차장 이용 가능 (대관 회원 3시간 무료 주차권 제공, 출차 전 관리실 차량번호 등록)',
+            JSON.stringify(['6:6 규격 인조잔디', 'LED 야간조명', '샤워실/탈의실', '3시간 무료주차', '팀조끼·공 구비', '냉온수기']),
+            '금속 스터드(SG/FG) 착용 금지 — TF(풋살화) 또는 운동화만 착용 가능합니다. 경기 시작 10분 전까지 A구장 입구로 집결해 주세요.',
+            '총무 김민수 (내선 4120) / 구장 안내실 031-700-1234'
+        ]
+    );
+
+    const v2 = await run(
+        `INSERT INTO venues (name, category, address, detail_address, summary, description, transit_info, parking_info, facilities, notice, contact)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+            '탄천 종합운동장 다목적 인조잔디구장',
+            '축구/대형구장',
+            '경기도 성남시 분당구 탄천로 215',
+            '종합운동장 보조경기장 남문 게이트 앞',
+            '주말 8:8 이상 대규모 친선전 및 자체 청백전에 최적화된 넓은 구장',
+            '타 부서 및 타사 연합 친선 경기를 진행할 때 주로 이용하는 넓은 규격의 구장입니다. 주변 산책로와 휴게 공간이 잘 조성되어 있어 가족 동반 응원이나 주말 오전 활동에 좋습니다.',
+            '수인분당선 야탑역 4번 출구 도보 10분 / 성남종합운동장 정류장 하차',
+            '탄천 종합운동장 공영주차장 이용 (주말 최초 2시간 무료, 이후 10분당 300원)',
+            JSON.stringify(['8:8 대형 인조잔디', '관람석 스탠드', '공용 화장실', '음료 자판기', '공영주차장', '응급키트 구비']),
+            '주말 오전 시간대는 일교차가 크므로 겉옷을 지참해 주세요. 구장 내 취식 및 캔 음료 반입이 제한됩니다.',
+            '부회장 박지훈 (내선 3385) / 탄천관리소 031-729-4800'
+        ]
+    );
+
+    const v3 = await run(
+        `INSERT INTO venues (name, category, address, detail_address, summary, description, transit_info, parking_info, facilities, notice, contact)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+            '더피치 실내 풋살 아레나 (B코트)',
+            '실내 풋살장',
+            '경기도 성남시 수정구 창업로 42',
+            '제2테크노밸리 스포츠콤플렉스 B1층 B코트',
+            '우천·한파 걱정 없이 사계절 쾌적하게 이용 가능한 냉난방 완비 실내 코트',
+            '12월~2월 겨울철이나 비 오는 날에도 일정 취소 없이 경기를 치를 수 있는 실내 전용 풋살장입니다. 충격 흡수 매트 위 고밀도 잔디가 설치되어 무릎 부담이 적습니다.',
+            '판교역 북편 버스 환승 (판교제2테크노밸리 기업지원허브 하차 도보 3분)',
+            '지하 2층 주차장 B구역 주차 후 전용 엘리베이터 이용 (동아리 지원 2시간 무료)',
+            JSON.stringify(['실내 냉난방', '우천시 정상진행', '개별 샤워부스', '풋살화 대여(유료)', '대기 라운지', '주차 지원']),
+            '실내 코트 보호를 위해 흙이 묻은 야외화 착용이 엄격히 제한됩니다. 실내 전용 풋살화 또는 깨끗한 밑창의 운동화를 지참해 주세요.',
+            '총무 김민수 (내선 4120) / 아레나 프론트 031-755-8890'
+        ]
+    );
+
+    // 2. 장소별 사진 시드 (로컬 고품질 SVG 일러스트)
+    const photoSeeds = [
+        [v1.lastID, '/assets/venue-pangyo-field.svg', 'A구장 야간 LED 조명 및 6:6 인조잔디 전경', 1, 1],
+        [v1.lastID, '/assets/venue-parking.svg', '지하 1층 동측 엘리베이터 및 무료 주차 등록 안내', 0, 2],
+        [v1.lastID, '/assets/venue-lounge.svg', '구장 옆 휴게 벤치·음수대 및 탈의실 공간', 0, 3],
+        [v2.lastID, '/assets/venue-tancheon-field.svg', '탄천 보조경기장 8:8 대형 인조잔디 및 관람 스탠드', 1, 1],
+        [v2.lastID, '/assets/venue-parking.svg', '남문 게이트 인근 공영주차장 진입로 안내', 0, 2],
+        [v3.lastID, '/assets/venue-indoor-field.svg', '냉난방 완비 더피치 실내 B코트 전경', 1, 1],
+        [v3.lastID, '/assets/venue-lounge.svg', '실내 개별 샤워부스 및 대기 라운지', 0, 2]
+    ];
+    for (const p of photoSeeds) {
+        await run(
+            `INSERT INTO venue_photos (venue_id, image_url, caption, is_cover, sort_order) VALUES (?, ?, ?, ?, ?)`,
+            p
+        );
+    }
+
+    // 3. 초기 일정 투표 3건 시드
+    const s1 = await run(
+        `INSERT INTO schedules (title, activity_type, description, venue_id, deadline, status, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+            '12월 정기 풋살 & 송년 친선전',
+            '정기 모임',
+            '2026년 한 해를 마무리하는 정기 풋살 모임입니다! 가장 많은 분이 참석 가능한 날짜로 확정 후 간단한 치킨 회식도 함께 진행할 예정입니다.',
+            v1.lastID,
+            '2026-12-08 18:00',
+            'open',
+            '김민수 (총무)'
+        ]
+    );
+    const s1Opt1 = await run(
+        `INSERT INTO schedule_options (schedule_id, event_date, start_time, end_time, label) VALUES (?, ?, ?, ?, ?)`,
+        [s1.lastID, '2026-12-10', '19:30', '21:30', '목요일 퇴근 후 야간']
+    );
+    const s1Opt2 = await run(
+        `INSERT INTO schedule_options (schedule_id, event_date, start_time, end_time, label) VALUES (?, ?, ?, ?, ?)`,
+        [s1.lastID, '2026-12-12', '10:00', '12:00', '토요일 오전 타임']
+    );
+    const s1Opt3 = await run(
+        `INSERT INTO schedule_options (schedule_id, event_date, start_time, end_time, label) VALUES (?, ?, ?, ?, ?)`,
+        [s1.lastID, '2026-12-17', '19:30', '21:30', '다음주 목요일 야간']
+    );
+
+    const s2 = await run(
+        `INSERT INTO schedules (title, activity_type, description, venue_id, deadline, status, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+            '한파 대비 실내 풋살 번개 연습',
+            '연습/트레이닝',
+            '실내 냉난방이 완비된 더피치 B코트에서 패스 & 슈팅 기본기 훈련 및 3파전 미니 게임을 진행합니다. 초보자 및 신규 가입자 대환영!',
+            v3.lastID,
+            '2026-12-13 20:00',
+            'open',
+            '박지훈 (부회장)'
+        ]
+    );
+    const s2Opt1 = await run(
+        `INSERT INTO schedule_options (schedule_id, event_date, start_time, end_time, label) VALUES (?, ?, ?, ?, ?)`,
+        [s2.lastID, '2026-12-15', '20:00', '22:00', '화요일 실내 야간']
+    );
+    const s2Opt2 = await run(
+        `INSERT INTO schedule_options (schedule_id, event_date, start_time, end_time, label) VALUES (?, ?, ?, ?, ?)`,
+        [s2.lastID, '2026-12-19', '14:00', '16:00', '토요일 오후 실내']
+    );
+
+    const s3 = await run(
+        `INSERT INTO schedules (title, activity_type, description, venue_id, deadline, status, confirmed_option_id, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+            '신규 회원 환영 8:8 자체 청백전',
+            '친선 경기',
+            '12월 첫째 주 확정된 주말 경기입니다. 청팀/백팀 조끼는 현장에서 배부되며, 경기 전 15분 스트레칭 후 킥오프합니다.',
+            v2.lastID,
+            '2026-12-04 17:00',
+            'confirmed',
+            null,
+            '이서연 (운영진)'
+        ]
+    );
+    const s3Opt1 = await run(
+        `INSERT INTO schedule_options (schedule_id, event_date, start_time, end_time, label) VALUES (?, ?, ?, ?, ?)`,
+        [s3.lastID, '2026-12-06', '09:30', '11:30', '일요일 오전 확정']
+    );
+    await run(`UPDATE schedules SET confirmed_option_id = ? WHERE id = ?`, [s3Opt1.lastID, s3.lastID]);
+
+    // 4. 초기 회원 투표 데이터 시드
+    const voteSeeds = [
+        [s1.lastID, s1Opt1.lastID, '김민수', 'R&D센터', 'attending', '공과 팀조끼 챙겨갑니다!'],
+        [s1.lastID, s1Opt1.lastID, '박지훈', '전략기획팀', 'attending', '회식까지 참석 가능합니다'],
+        [s1.lastID, s1Opt1.lastID, '이서연', '인사팀', 'attending', '19:40쯤 도착 예정'],
+        [s1.lastID, s1Opt1.lastID, '정우성', '플랫폼개발팀', 'attending', '골키퍼 장갑 가져갈게요'],
+        [s1.lastID, s1Opt1.lastID, '최유진', 'UX디자인팀', 'maybe', '야근 일정 확인 후 확정할게요'],
+        [s1.lastID, s1Opt1.lastID, '한도현', '재무팀', 'absent', '선약이 있어 어렵습니다ㅠ'],
+
+        [s1.lastID, s1Opt2.lastID, '김민수', 'R&D센터', 'attending', '토요일 오전 좋습니다'],
+        [s1.lastID, s1Opt2.lastID, '정우성', '플랫폼개발팀', 'maybe', '오전 일정 조율 중'],
+        [s1.lastID, s1Opt2.lastID, '한도현', '재무팀', 'attending', '토요일은 무조건 참석!'],
+
+        [s1.lastID, s1Opt3.lastID, '박지훈', '전략기획팀', 'attending', '가능합니다'],
+        [s1.lastID, s1Opt3.lastID, '최유진', 'UX디자인팀', 'attending', '17일은 편하게 참석 가능해요'],
+
+        [s2.lastID, s2Opt1.lastID, '박지훈', '전략기획팀', 'attending', '실내 코트라 따뜻해서 좋네요'],
+        [s2.lastID, s2Opt1.lastID, '이서연', '인사팀', 'attending', '신규 입사자 두 분과 함께 갑니다'],
+        [s2.lastID, s2Opt2.lastID, '김민수', 'R&D센터', 'maybe', '주말 약속 체크 필요'],
+
+        [s3.lastID, s3Opt1.lastID, '김민수', 'R&D센터', 'attending', '청팀 희망'],
+        [s3.lastID, s3Opt1.lastID, '박지훈', '전략기획팀', 'attending', '생수 1박스 지원합니다'],
+        [s3.lastID, s3Opt1.lastID, '이서연', '인사팀', 'attending', '출석 체크 담당'],
+        [s3.lastID, s3Opt1.lastID, '정우성', '플랫폼개발팀', 'attending', '참석!'],
+        [s3.lastID, s3Opt1.lastID, '최유진', 'UX디자인팀', 'attending', '응원 및 경기 참여'],
+        [s3.lastID, s3Opt1.lastID, '한도현', '재무팀', 'attending', '정시 도착하겠습니다']
+    ];
+
+    for (const v of voteSeeds) {
+        await run(
+            `INSERT INTO votes (schedule_id, option_id, member_name, department, status, comment) VALUES (?, ?, ?, ?, ?, ?)`,
+            v
+        );
+    }
+}
+
+async function getAllVenues() {
+    const venues = await all(`SELECT * FROM venues ORDER BY id ASC`);
+    const photos = await all(`SELECT * FROM venue_photos ORDER BY is_cover DESC, sort_order ASC, id ASC`);
+
+    const photosByVenue = new Map();
+    for (const p of photos) {
+        if (!photosByVenue.has(p.venue_id)) photosByVenue.set(p.venue_id, []);
+        photosByVenue.get(p.venue_id).push(p);
+    }
+
+    return venues.map((v) => ({
+        ...v,
+        facilities: safeJsonParse(v.facilities, []),
+        photos: photosByVenue.get(v.id) || []
+    }));
+}
+
+async function getVenueById(id) {
+    const venue = await get(`SELECT * FROM venues WHERE id = ?`, [id]);
+    if (!venue) return null;
+    const photos = await all(
+        `SELECT * FROM venue_photos WHERE venue_id = ? ORDER BY is_cover DESC, sort_order ASC, id ASC`,
+        [id]
+    );
+    return {
+        ...venue,
+        facilities: safeJsonParse(venue.facilities, []),
+        photos
+    };
+}
+
+async function createVenue(data) {
+    const facilitiesJson = JSON.stringify(Array.isArray(data.facilities) ? data.facilities : []);
+    const res = await run(
+        `INSERT INTO venues (name, category, address, detail_address, summary, description, transit_info, parking_info, facilities, notice, contact, map_url)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+            data.name,
+            data.category || '풋살장',
+            data.address,
+            data.detail_address || '',
+            data.summary || '',
+            data.description || '',
+            data.transit_info || '',
+            data.parking_info || '',
+            facilitiesJson,
+            data.notice || '',
+            data.contact || '',
+            data.map_url || ''
+        ]
+    );
+    return getVenueById(res.lastID);
+}
+
+async function updateVenue(id, data) {
+    const facilitiesJson = JSON.stringify(Array.isArray(data.facilities) ? data.facilities : []);
+    await run(
+        `UPDATE venues
+         SET name = ?, category = ?, address = ?, detail_address = ?, summary = ?, description = ?,
+             transit_info = ?, parking_info = ?, facilities = ?, notice = ?, contact = ?, map_url = ?
+         WHERE id = ?`,
+        [
+            data.name,
+            data.category || '풋살장',
+            data.address,
+            data.detail_address || '',
+            data.summary || '',
+            data.description || '',
+            data.transit_info || '',
+            data.parking_info || '',
+            facilitiesJson,
+            data.notice || '',
+            data.contact || '',
+            data.map_url || '',
+            id
+        ]
+    );
+    return getVenueById(id);
+}
+
+async function deleteVenue(id) {
+    return run(`DELETE FROM venues WHERE id = ?`, [id]);
+}
+
+async function addVenuePhoto(venueId, imageUrl, caption = '', isCover = 0) {
+    if (isCover) {
+        await run(`UPDATE venue_photos SET is_cover = 0 WHERE venue_id = ?`, [venueId]);
+    }
+    const existing = await get(`SELECT COUNT(*) AS cnt FROM venue_photos WHERE venue_id = ?`, [venueId]);
+    const coverFlag = existing.cnt === 0 ? 1 : (isCover ? 1 : 0);
+    const res = await run(
+        `INSERT INTO venue_photos (venue_id, image_url, caption, is_cover, sort_order) VALUES (?, ?, ?, ?, ?)`,
+        [venueId, imageUrl, caption, coverFlag, existing.cnt + 1]
+    );
+    return get(`SELECT * FROM venue_photos WHERE id = ?`, [res.lastID]);
+}
+
+async function setCoverPhoto(venueId, photoId) {
+    await run(`UPDATE venue_photos SET is_cover = 0 WHERE venue_id = ?`, [venueId]);
+    await run(`UPDATE venue_photos SET is_cover = 1 WHERE id = ? AND venue_id = ?`, [photoId, venueId]);
+    return getVenueById(venueId);
+}
+
+async function deleteVenuePhoto(photoId) {
+    const photo = await get(`SELECT * FROM venue_photos WHERE id = ?`, [photoId]);
+    if (!photo) return null;
+    await run(`DELETE FROM venue_photos WHERE id = ?`, [photoId]);
+    if (photo.is_cover) {
+        const next = await get(`SELECT id FROM venue_photos WHERE venue_id = ? ORDER BY id ASC LIMIT 1`, [photo.venue_id]);
+        if (next) {
+            await run(`UPDATE venue_photos SET is_cover = 1 WHERE id = ?`, [next.id]);
+        }
+    }
+    return photo;
+}
+
+async function getAllSchedules() {
+    const schedules = await all(`
+        SELECT s.*, v.name AS venue_name, v.address AS venue_address, v.category AS venue_category
+        FROM schedules s
+        LEFT JOIN venues v ON s.venue_id = v.id
+        ORDER BY
+            CASE s.status WHEN 'open' THEN 0 WHEN 'confirmed' THEN 1 ELSE 2 END,
+            s.id DESC
+    `);
+    const options = await all(`SELECT * FROM schedule_options ORDER BY event_date ASC, start_time ASC, id ASC`);
+    const votes = await all(`SELECT * FROM votes ORDER BY updated_at DESC, id DESC`);
+
+    const votesByOption = new Map();
+    for (const vote of votes) {
+        if (!votesByOption.has(vote.option_id)) votesByOption.set(vote.option_id, []);
+        votesByOption.get(vote.option_id).push(vote);
+    }
+
+    const optionsBySchedule = new Map();
+    for (const opt of options) {
+        const optVotes = votesByOption.get(opt.id) || [];
+        const counts = { attending: 0, maybe: 0, absent: 0 };
+        for (const v of optVotes) {
+            if (counts[v.status] !== undefined) counts[v.status] += 1;
+        }
+        if (!optionsBySchedule.has(opt.schedule_id)) optionsBySchedule.set(opt.schedule_id, []);
+        optionsBySchedule.get(opt.schedule_id).push({
+            ...opt,
+            counts,
+            votes: optVotes
+        });
+    }
+
+    return schedules.map((s) => {
+        const sOptions = optionsBySchedule.get(s.id) || [];
+        const uniqueMembers = new Set();
+        for (const opt of sOptions) {
+            for (const v of opt.votes) {
+                uniqueMembers.add(v.employee_id || v.member_name);
+            }
+        }
+        return {
+            ...s,
+            participant_count: uniqueMembers.size,
+            options: sOptions
+        };
+    });
+}
+
+async function migrateVotesTableIfNeeded() {
+    const cols = await all(`PRAGMA table_info(votes)`);
+    const hasEmpId = cols.some((c) => c.name === 'employee_id');
+    if (hasEmpId) return;
+
+    await run('BEGIN TRANSACTION');
+    try {
+        await run(`
+            CREATE TABLE votes_migrated (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                schedule_id INTEGER NOT NULL,
+                option_id INTEGER NOT NULL,
+                employee_id TEXT NOT NULL DEFAULT '',
+                member_name TEXT NOT NULL,
+                department TEXT DEFAULT '',
+                status TEXT NOT NULL CHECK(status IN ('attending', 'maybe', 'absent')),
+                comment TEXT DEFAULT '',
+                updated_at TEXT DEFAULT (datetime('now', 'localtime')),
+                UNIQUE(option_id, employee_id),
+                FOREIGN KEY (schedule_id) REFERENCES schedules(id) ON DELETE CASCADE,
+                FOREIGN KEY (option_id) REFERENCES schedule_options(id) ON DELETE CASCADE
+            )
+        `);
+        await run(`
+            INSERT INTO votes_migrated (id, schedule_id, option_id, employee_id, member_name, department, status, comment, updated_at)
+            SELECT id, schedule_id, option_id, 'LEGACY-' || member_name, member_name, department, status, comment, updated_at
+            FROM votes
+        `);
+        await run(`DROP TABLE votes`);
+        await run(`ALTER TABLE votes_migrated RENAME TO votes`);
+        await run('COMMIT');
+    } catch (err) {
+        await run('ROLLBACK').catch(() => {});
+        throw err;
+    }
+}
+
+async function getAllMembers() {
+    return all(`SELECT employee_id, name, department, created_at, updated_at FROM members ORDER BY name ASC`);
+}
+
+async function loginMember({ employee_id, name, department }) {
+    const cleanEmpId = String(employee_id || '').trim();
+    const cleanName = String(name || '').trim();
+    const cleanDept = String(department || '').trim();
+
+    const existing = await get(`SELECT * FROM members WHERE employee_id = ?`, [cleanEmpId]);
+    if (existing) {
+        if (existing.name !== cleanName) {
+            const err = new Error(`사번 '${cleanEmpId}'는 이미 '${existing.name}'님으로 등록되어 있습니다. 사번과 이름을 다시 확인해 주세요.`);
+            err.statusCode = 409;
+            throw err;
+        }
+        const nextDept = cleanDept || existing.department || '';
+        await run(
+            `UPDATE members SET department = ?, updated_at = datetime('now', 'localtime') WHERE employee_id = ?`,
+            [nextDept, cleanEmpId]
+        );
+        return get(`SELECT * FROM members WHERE employee_id = ?`, [cleanEmpId]);
+    }
+
+    await run(
+        `INSERT INTO members (employee_id, name, department) VALUES (?, ?, ?)`,
+        [cleanEmpId, cleanName, cleanDept]
+    );
+    return get(`SELECT * FROM members WHERE employee_id = ?`, [cleanEmpId]);
+}
+
+async function createSchedule(data) {
+    const res = await run(
+        `INSERT INTO schedules (title, activity_type, description, venue_id, deadline, status, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+            data.title,
+            data.activity_type || '정기 모임',
+            data.description || '',
+            data.venue_id || null,
+            data.deadline || '',
+            'open',
+            data.created_by || '회원'
+        ]
+    );
+    const scheduleId = res.lastID;
+    const options = Array.isArray(data.options) ? data.options : [];
+    for (const opt of options) {
+        if (!opt.event_date || !opt.start_time || !opt.end_time) continue;
+        await run(
+            `INSERT INTO schedule_options (schedule_id, event_date, start_time, end_time, label) VALUES (?, ?, ?, ?, ?)`,
+            [scheduleId, opt.event_date, opt.start_time, opt.end_time, opt.label || '']
+        );
+    }
+    return scheduleId;
+}
+
+async function updateSchedule(id, data) {
+    const existing = await get(`SELECT * FROM schedules WHERE id = ?`, [id]);
+    if (!existing) throw new Error('일정을 찾을 수 없습니다.');
+
+    await run(
+        `UPDATE schedules
+         SET title = ?, activity_type = ?, description = ?, venue_id = ?, deadline = ?
+         WHERE id = ?`,
+        [
+            data.title,
+            data.activity_type || '정기 모임',
+            data.description || '',
+            data.venue_id || null,
+            data.deadline || '',
+            id
+        ]
+    );
+
+    const options = Array.isArray(data.options) ? data.options : [];
+    const currentOptions = await all(`SELECT id FROM schedule_options WHERE schedule_id = ?`, [id]);
+    const currentOptionIds = new Set(currentOptions.map(o => o.id));
+    const submittedOptionIds = new Set();
+
+    for (const opt of options) {
+        if (!opt.event_date || !opt.start_time || !opt.end_time) continue;
+        const optId = opt.id ? Number(opt.id) : null;
+        if (optId && currentOptionIds.has(optId)) {
+            submittedOptionIds.add(optId);
+            await run(
+                `UPDATE schedule_options
+                 SET event_date = ?, start_time = ?, end_time = ?, label = ?
+                 WHERE id = ? AND schedule_id = ?`,
+                [opt.event_date, opt.start_time, opt.end_time, opt.label || '', optId, id]
+            );
+        } else {
+            const res = await run(
+                `INSERT INTO schedule_options (schedule_id, event_date, start_time, end_time, label)
+                 VALUES (?, ?, ?, ?, ?)`,
+                [id, opt.event_date, opt.start_time, opt.end_time, opt.label || '']
+            );
+            submittedOptionIds.add(res.lastID);
+        }
+    }
+
+    for (const curId of currentOptionIds) {
+        if (!submittedOptionIds.has(curId)) {
+            await run(`DELETE FROM schedule_options WHERE id = ? AND schedule_id = ?`, [curId, id]);
+        }
+    }
+
+    return id;
+}
+
+async function updateScheduleStatus(id, status, confirmedOptionId = null) {
+    await run(
+        `UPDATE schedules SET status = ?, confirmed_option_id = ? WHERE id = ?`,
+        [status, confirmedOptionId, id]
+    );
+}
+
+async function deleteSchedule(id) {
+    return run(`DELETE FROM schedules WHERE id = ?`, [id]);
+}
+
+async function upsertVote({ schedule_id, option_id, member_name, department, status, comment }) {
+    await run(
+        `INSERT INTO votes (schedule_id, option_id, member_name, department, status, comment, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))
+         ON CONFLICT(option_id, member_name) DO UPDATE SET
+             department = excluded.department,
+             status = excluded.status,
+             comment = excluded.comment,
+             updated_at = datetime('now', 'localtime')`,
+        [schedule_id, option_id, member_name.trim(), (department || '').trim(), status, (comment || '').trim()]
+    );
+}
+
+async function deleteVote(optionId, memberName) {
+    return run(`DELETE FROM votes WHERE option_id = ? AND member_name = ?`, [optionId, memberName.trim()]);
+}
+
+async function replaceMemberScheduleVotes(scheduleId, { employeeId, memberName, department, optionIds, comment = '' }) {
+    const cleanEmpId = String(employeeId || '').trim();
+    const cleanName = String(memberName || '').trim();
+    const cleanDept = String(department || '').trim();
+    const cleanComment = String(comment || '').trim();
+
+    const validOpts = await all(`SELECT id FROM schedule_options WHERE schedule_id = ?`, [scheduleId]);
+    const validSet = new Set(validOpts.map((o) => o.id));
+    const uniqueSelected = Array.from(new Set((optionIds || []).map(Number).filter((id) => validSet.has(id))));
+
+    await run('BEGIN TRANSACTION');
+    try {
+        await run(`DELETE FROM votes WHERE schedule_id = ? AND employee_id = ?`, [scheduleId, cleanEmpId]);
+        for (const optId of uniqueSelected) {
+            await run(
+                `INSERT INTO votes (schedule_id, option_id, employee_id, member_name, department, status, comment, updated_at)
+                 VALUES (?, ?, ?, ?, ?, 'attending', ?, datetime('now', 'localtime'))`,
+                [scheduleId, optId, cleanEmpId, cleanName, cleanDept, cleanComment]
+            );
+        }
+        await run('COMMIT');
+    } catch (err) {
+        await run('ROLLBACK').catch(() => {});
+        throw err;
+    }
+}
+
+function safeJsonParse(str, fallback) {
+    try {
+        return JSON.parse(str);
+    } catch {
+        return fallback;
+    }
+}
+
+
+async function getAllOrders() {
+    return all(`SELECT * FROM orders ORDER BY created_at DESC, id DESC`);
+}
+
+async function createOrder({ item_type, quantity, size, name, employee_id, notes }) {
+    const result = await run(
+        `INSERT INTO orders (item_type, quantity, size, name, employee_id, notes, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, '신청완료', datetime('now', 'localtime'), datetime('now', 'localtime'))`,
+        [item_type, quantity, size, name, employee_id, notes || '']
+    );
+    return get(`SELECT * FROM orders WHERE id = ?`, [result.lastID]);
+}
+
+async function deleteOrder(id, employee_id) {
+    if (employee_id) {
+        return run(`DELETE FROM orders WHERE id = ? AND employee_id = ?`, [id, employee_id]);
+    }
+    return run(`DELETE FROM orders WHERE id = ?`, [id]);
+}
+
+module.exports = {
+    initDatabase,
+    getAllMembers,
+    loginMember,
+    getAllVenues,
+    getVenueById,
+    createVenue,
+    updateVenue,
+    deleteVenue,
+    addVenuePhoto,
+    setCoverPhoto,
+    deleteVenuePhoto,
+    getAllSchedules,
+    createSchedule,
+    updateSchedule,
+    updateScheduleStatus,
+    deleteSchedule,
+    upsertVote,
+    deleteVote,
+    replaceMemberScheduleVotes,
+    getAllOrders,
+    createOrder,
+    deleteOrder
+};

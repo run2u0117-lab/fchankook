@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <rect width="960" height="540" fill="#1e293b"/>
+  <rect x="0" y="340" width="960" height="200" fill="#334155"/>
+  <!-- Parking bays -->
+  <g stroke="#facc15" stroke-width="5" fill="none">
+    <polyline points="120,490 120,360 280,360 280,490"/>
+    <polyline points="320,490 320,360 480,360 480,490"/>
+    <polyline points="520,490 520,360 680,360 680,490"/>
+  </g>
+  <!-- P Sign & Elevator -->
+  <rect x="115" y="120" width="130" height="130" rx="20" fill="#2563eb"/>
+  <text x="180" y="210" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="82" font-weight="800">P</text>
+  <rect x="300" y="130" width="540" height="110" rx="16" fill="#0f172a" stroke="#475569" stroke-width="2"/>
+  <text x="335" y="175" fill="#93c5fd" font-family="sans-serif" font-size="16" font-weight="700">PARKING &amp; ACCESS GUIDE</text>
+  <text x="335" y="212" fill="#f8fafc" font-family="sans-serif" font-size="24" font-weight="700">지하 주차장 B구역 → 동측 엘리베이터 직통</text>
+  <!-- Elevator door -->
+  <rect x="740" y="300" width="130" height="190" rx="8" fill="#475569" stroke="#cbd5e1" stroke-width="3"/>
+  <line x1="805" y1="300" x2="805" y2="490" stroke="#94a3b8" stroke-width="3"/>
+  <rect x="770" y="268" width="70" height="24" rx="6" fill="#10b981"/>
+  <text x="805" y="285" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="13" font-weight="700">EV 구장행</text>
+</svg>
