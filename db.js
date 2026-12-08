@@ -1,44 +1,100 @@
-const sqlite3 = require('sqlite3').verbose();
-const path = require('path');
+const { Pool } = require('pg');
+require('dotenv').config();
 
-const DB_PATH = path.join(__dirname, 'fchankook.db');
-const db = new sqlite3.Database(DB_PATH);
+// Supabase / PostgreSQL 연결 환경 변수 확인
+const connectionString =
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    process.env.SUPABASE_DB_URL ||
+    process.env.POSTGRES_PRISMA_URL;
 
-function run(sql, params = []) {
-    return new Promise((resolve, reject) => {
-        db.run(sql, params, function (err) {
-            if (err) return reject(err);
-            resolve({ lastID: this.lastID, changes: this.changes });
-        });
-    });
+let poolConfig;
+if (connectionString) {
+    poolConfig = {
+        connectionString,
+        ssl: { rejectUnauthorized: false }
+    };
+} else {
+    poolConfig = {
+        host: process.env.PGHOST || 'localhost',
+        port: parseInt(process.env.PGPORT || '5432', 10),
+        user: process.env.PGUSER || 'postgres',
+        password: process.env.PGPASSWORD || '',
+        database: process.env.PGDATABASE || 'postgres',
+        ssl: process.env.PGSSL === 'true' || process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false
+    };
 }
 
-function get(sql, params = []) {
-    return new Promise((resolve, reject) => {
-        db.get(sql, params, (err, row) => {
-            if (err) return reject(err);
-            resolve(row);
-        });
-    });
+const pool = new Pool({
+    ...poolConfig,
+    max: process.env.VERCEL ? 3 : 10,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 10000
+});
+
+pool.on('error', (err) => {
+    console.error('[PostgreSQL Pool Unexpected Error]:', err.message);
+});
+
+// SQL 변환 유틸리티 (? -> $1, $2, ... 및 SQLite 구문 호환)
+function convertSql(sql) {
+    let index = 1;
+    let converted = sql.replace(/\?/g, () => `$${index++}`);
+    converted = converted.replace(/datetime\('now',\s*'localtime'\)/gi, 'CURRENT_TIMESTAMP');
+    converted = converted.replace(/datetime\('now'\)/gi, 'CURRENT_TIMESTAMP');
+    return converted;
 }
 
-function all(sql, params = []) {
-    return new Promise((resolve, reject) => {
-        db.all(sql, params, (err, rows) => {
-            if (err) return reject(err);
-            resolve(rows);
-        });
-    });
+async function run(sql, params = []) {
+    let converted = convertSql(sql);
+    const isInsert = /^\s*INSERT\s+INTO/i.test(converted);
+    const hasReturning = /RETURNING\s+/i.test(converted);
+
+    if (isInsert && !hasReturning) {
+        converted += ' RETURNING id';
+    }
+
+    const res = await pool.query(converted, params);
+    const lastID = res.rows && res.rows[0] && res.rows[0].id !== undefined ? res.rows[0].id : null;
+    return { lastID, changes: res.rowCount };
 }
 
-async function initDatabase() {
-    await run('PRAGMA foreign_keys = ON');
+async function get(sql, params = []) {
+    const res = await pool.query(convertSql(sql), params);
+    return res.rows[0] || null;
+}
 
-    await run(`
+async function all(sql, params = []) {
+    const res = await pool.query(convertSql(sql), params);
+    return res.rows;
+}
+
+let initDbPromise = null;
+function initDatabase() {
+    if (!initDbPromise) {
+        initDbPromise = _doInitDatabase().catch((err) => {
+            initDbPromise = null; // 실패 시 재시도 허용
+            throw err;
+        });
+    }
+    return initDbPromise;
+}
+
+async function _doInitDatabase() {
+    if (!connectionString && !process.env.PGHOST) {
+        const errorMsg =
+            'DATABASE_URL (또는 Supabase PostgreSQL 연결 환경 변수)가 설정되지 않았습니다.\n' +
+            'Vercel 대시보드 (Project Settings > Environment Variables) 또는 .env 파일에 DATABASE_URL을 등록해 주세요.';
+        console.warn(`[WARN] ${errorMsg}`);
+        throw new Error(errorMsg);
+    }
+
+    // 1. 테이블 생성
+    await pool.query(`
         CREATE TABLE IF NOT EXISTS venues (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            category TEXT NOT NULL DEFAULT '풋살장',
+            id SERIAL PRIMARY KEY,
+            name VARCHAR(255) NOT NULL,
+            category VARCHAR(100) NOT NULL DEFAULT '풋살장',
             address TEXT NOT NULL,
             detail_address TEXT DEFAULT '',
             summary TEXT DEFAULT '',
@@ -49,98 +105,91 @@ async function initDatabase() {
             notice TEXT DEFAULT '',
             contact TEXT DEFAULT '',
             map_url TEXT DEFAULT '',
-            created_at TEXT DEFAULT (datetime('now', 'localtime'))
-        )
+            created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        );
     `);
 
-    await run(`
+    await pool.query(`
         CREATE TABLE IF NOT EXISTS venue_photos (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            venue_id INTEGER NOT NULL,
+            id SERIAL PRIMARY KEY,
+            venue_id INTEGER NOT NULL REFERENCES venues(id) ON DELETE CASCADE,
             image_url TEXT NOT NULL,
             caption TEXT DEFAULT '',
             is_cover INTEGER DEFAULT 0,
             sort_order INTEGER DEFAULT 0,
-            created_at TEXT DEFAULT (datetime('now', 'localtime')),
-            FOREIGN KEY (venue_id) REFERENCES venues(id) ON DELETE CASCADE
-        )
+            created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        );
     `);
 
-    await run(`
+    await pool.query(`
         CREATE TABLE IF NOT EXISTS schedules (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            title TEXT NOT NULL,
-            activity_type TEXT NOT NULL DEFAULT '정기 모임',
+            id SERIAL PRIMARY KEY,
+            title VARCHAR(255) NOT NULL,
+            activity_type VARCHAR(100) NOT NULL DEFAULT '정기 모임',
             description TEXT DEFAULT '',
-            venue_id INTEGER,
-            deadline TEXT DEFAULT '',
-            status TEXT NOT NULL DEFAULT 'open',
+            venue_id INTEGER REFERENCES venues(id) ON DELETE SET NULL,
+            deadline VARCHAR(100) DEFAULT '',
+            status VARCHAR(50) NOT NULL DEFAULT 'open',
             confirmed_option_id INTEGER,
-            created_by TEXT DEFAULT '운영진',
-            created_at TEXT DEFAULT (datetime('now', 'localtime')),
-            FOREIGN KEY (venue_id) REFERENCES venues(id) ON DELETE SET NULL
-        )
+            created_by VARCHAR(100) DEFAULT '운영진',
+            created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        );
     `);
 
-    await run(`
+    await pool.query(`
         CREATE TABLE IF NOT EXISTS schedule_options (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            schedule_id INTEGER NOT NULL,
-            event_date TEXT NOT NULL,
-            start_time TEXT NOT NULL,
-            end_time TEXT NOT NULL,
-            label TEXT DEFAULT '',
-            FOREIGN KEY (schedule_id) REFERENCES schedules(id) ON DELETE CASCADE
-        )
+            id SERIAL PRIMARY KEY,
+            schedule_id INTEGER NOT NULL REFERENCES schedules(id) ON DELETE CASCADE,
+            event_date VARCHAR(50) NOT NULL,
+            start_time VARCHAR(20) NOT NULL,
+            end_time VARCHAR(20) NOT NULL,
+            label VARCHAR(100) DEFAULT ''
+        );
     `);
 
-    await run(`
+    await pool.query(`
         CREATE TABLE IF NOT EXISTS members (
-            employee_id TEXT PRIMARY KEY,
-            name TEXT NOT NULL,
-            department TEXT DEFAULT '',
-            created_at TEXT DEFAULT (datetime('now', 'localtime')),
-            updated_at TEXT DEFAULT (datetime('now', 'localtime'))
-        )
+            employee_id VARCHAR(100) PRIMARY KEY,
+            name VARCHAR(100) NOT NULL,
+            department VARCHAR(100) DEFAULT '',
+            created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        );
     `);
 
-    await run(`
+    await pool.query(`
         CREATE TABLE IF NOT EXISTS votes (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            schedule_id INTEGER NOT NULL,
-            option_id INTEGER NOT NULL,
-            employee_id TEXT NOT NULL DEFAULT '',
-            member_name TEXT NOT NULL,
-            department TEXT DEFAULT '',
-            status TEXT NOT NULL CHECK(status IN ('attending', 'maybe', 'absent')),
+            id SERIAL PRIMARY KEY,
+            schedule_id INTEGER NOT NULL REFERENCES schedules(id) ON DELETE CASCADE,
+            option_id INTEGER NOT NULL REFERENCES schedule_options(id) ON DELETE CASCADE,
+            employee_id VARCHAR(100) NOT NULL DEFAULT '',
+            member_name VARCHAR(100) NOT NULL,
+            department VARCHAR(100) DEFAULT '',
+            status VARCHAR(50) NOT NULL CHECK(status IN ('attending', 'maybe', 'absent')),
             comment TEXT DEFAULT '',
-            updated_at TEXT DEFAULT (datetime('now', 'localtime')),
-            UNIQUE(option_id, employee_id),
-            FOREIGN KEY (schedule_id) REFERENCES schedules(id) ON DELETE CASCADE,
-            FOREIGN KEY (option_id) REFERENCES schedule_options(id) ON DELETE CASCADE
-        )
+            updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        );
     `);
 
-    
-    await run(`
+    await pool.query(`
         CREATE TABLE IF NOT EXISTS orders (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            item_type TEXT NOT NULL,
+            id SERIAL PRIMARY KEY,
+            item_type VARCHAR(100) NOT NULL,
             quantity INTEGER NOT NULL DEFAULT 1,
-            size TEXT NOT NULL,
-            name TEXT NOT NULL,
-            employee_id TEXT NOT NULL,
+            size VARCHAR(100) NOT NULL,
+            name VARCHAR(100) NOT NULL,
+            employee_id VARCHAR(100) NOT NULL,
             notes TEXT DEFAULT '',
-            status TEXT DEFAULT '신청완료',
-            created_at TEXT DEFAULT (datetime('now', 'localtime')),
-            updated_at TEXT DEFAULT (datetime('now', 'localtime'))
-        )
+            status VARCHAR(50) DEFAULT '신청완료',
+            created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        );
     `);
 
-    await migrateVotesTableIfNeeded();
-
-    const existingVenues = await get('SELECT COUNT(*) AS count FROM venues');
-    if (existingVenues.count === 0) {
+    // 초기 장소 데이터 여부 확인 후 시드
+    const venueCountRes = await get('SELECT COUNT(*) AS count FROM venues');
+    const venueCount = venueCountRes ? parseInt(venueCountRes.count, 10) : 0;
+    if (venueCount === 0) {
         await seedInitialData();
     }
 }
@@ -201,7 +250,7 @@ async function seedInitialData() {
         ]
     );
 
-    // 2. 장소별 사진 시드 (로컬 고품질 SVG 일러스트)
+    // 2. 장소별 사진 시드
     const photoSeeds = [
         [v1.lastID, '/assets/venue-pangyo-field.svg', 'A구장 야간 LED 조명 및 6:6 인조잔디 전경', 1, 1],
         [v1.lastID, '/assets/venue-parking.svg', '지하 1층 동측 엘리베이터 및 무료 주차 등록 안내', 0, 2],
@@ -412,10 +461,11 @@ async function addVenuePhoto(venueId, imageUrl, caption = '', isCover = 0) {
         await run(`UPDATE venue_photos SET is_cover = 0 WHERE venue_id = ?`, [venueId]);
     }
     const existing = await get(`SELECT COUNT(*) AS cnt FROM venue_photos WHERE venue_id = ?`, [venueId]);
-    const coverFlag = existing.cnt === 0 ? 1 : (isCover ? 1 : 0);
+    const cnt = existing ? parseInt(existing.cnt, 10) : 0;
+    const coverFlag = cnt === 0 ? 1 : (isCover ? 1 : 0);
     const res = await run(
         `INSERT INTO venue_photos (venue_id, image_url, caption, is_cover, sort_order) VALUES (?, ?, ?, ?, ?)`,
-        [venueId, imageUrl, caption, coverFlag, existing.cnt + 1]
+        [venueId, imageUrl, caption, coverFlag, cnt + 1]
     );
     return get(`SELECT * FROM venue_photos WHERE id = ?`, [res.lastID]);
 }
@@ -488,43 +538,6 @@ async function getAllSchedules() {
     });
 }
 
-async function migrateVotesTableIfNeeded() {
-    const cols = await all(`PRAGMA table_info(votes)`);
-    const hasEmpId = cols.some((c) => c.name === 'employee_id');
-    if (hasEmpId) return;
-
-    await run('BEGIN TRANSACTION');
-    try {
-        await run(`
-            CREATE TABLE votes_migrated (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                schedule_id INTEGER NOT NULL,
-                option_id INTEGER NOT NULL,
-                employee_id TEXT NOT NULL DEFAULT '',
-                member_name TEXT NOT NULL,
-                department TEXT DEFAULT '',
-                status TEXT NOT NULL CHECK(status IN ('attending', 'maybe', 'absent')),
-                comment TEXT DEFAULT '',
-                updated_at TEXT DEFAULT (datetime('now', 'localtime')),
-                UNIQUE(option_id, employee_id),
-                FOREIGN KEY (schedule_id) REFERENCES schedules(id) ON DELETE CASCADE,
-                FOREIGN KEY (option_id) REFERENCES schedule_options(id) ON DELETE CASCADE
-            )
-        `);
-        await run(`
-            INSERT INTO votes_migrated (id, schedule_id, option_id, employee_id, member_name, department, status, comment, updated_at)
-            SELECT id, schedule_id, option_id, 'LEGACY-' || member_name, member_name, department, status, comment, updated_at
-            FROM votes
-        `);
-        await run(`DROP TABLE votes`);
-        await run(`ALTER TABLE votes_migrated RENAME TO votes`);
-        await run('COMMIT');
-    } catch (err) {
-        await run('ROLLBACK').catch(() => {});
-        throw err;
-    }
-}
-
 async function getAllMembers() {
     return all(`SELECT employee_id, name, department, created_at, updated_at FROM members ORDER BY name ASC`);
 }
@@ -543,7 +556,7 @@ async function loginMember({ employee_id, name, department }) {
         }
         const nextDept = cleanDept || existing.department || '';
         await run(
-            `UPDATE members SET department = ?, updated_at = datetime('now', 'localtime') WHERE employee_id = ?`,
+            `UPDATE members SET department = ?, updated_at = CURRENT_TIMESTAMP WHERE employee_id = ?`,
             [nextDept, cleanEmpId]
         );
         return get(`SELECT * FROM members WHERE employee_id = ?`, [cleanEmpId]);
@@ -602,7 +615,7 @@ async function updateSchedule(id, data) {
 
     const options = Array.isArray(data.options) ? data.options : [];
     const currentOptions = await all(`SELECT id FROM schedule_options WHERE schedule_id = ?`, [id]);
-    const currentOptionIds = new Set(currentOptions.map(o => o.id));
+    const currentOptionIds = new Set(currentOptions.map((o) => o.id));
     const submittedOptionIds = new Set();
 
     for (const opt of options) {
@@ -646,17 +659,27 @@ async function deleteSchedule(id) {
     return run(`DELETE FROM schedules WHERE id = ?`, [id]);
 }
 
-async function upsertVote({ schedule_id, option_id, member_name, department, status, comment }) {
-    await run(
-        `INSERT INTO votes (schedule_id, option_id, member_name, department, status, comment, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))
-         ON CONFLICT(option_id, member_name) DO UPDATE SET
-             department = excluded.department,
-             status = excluded.status,
-             comment = excluded.comment,
-             updated_at = datetime('now', 'localtime')`,
-        [schedule_id, option_id, member_name.trim(), (department || '').trim(), status, (comment || '').trim()]
+async function upsertVote({ schedule_id, option_id, member_name, department, status, comment, employee_id = '' }) {
+    const cleanEmpId = String(employee_id || '').trim();
+    const cleanName = member_name.trim();
+
+    const existing = await get(
+        `SELECT id FROM votes WHERE option_id = ? AND (employee_id = ? OR member_name = ?)`,
+        [option_id, cleanEmpId || cleanName, cleanName]
     );
+
+    if (existing) {
+        await run(
+            `UPDATE votes SET department = ?, status = ?, comment = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+            [(department || '').trim(), status, (comment || '').trim(), existing.id]
+        );
+    } else {
+        await run(
+            `INSERT INTO votes (schedule_id, option_id, employee_id, member_name, department, status, comment, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+            [schedule_id, option_id, cleanEmpId, cleanName, (department || '').trim(), status, (comment || '').trim()]
+        );
+    }
 }
 
 async function deleteVote(optionId, memberName) {
@@ -670,23 +693,29 @@ async function replaceMemberScheduleVotes(scheduleId, { employeeId, memberName, 
     const cleanComment = String(comment || '').trim();
 
     const validOpts = await all(`SELECT id FROM schedule_options WHERE schedule_id = ?`, [scheduleId]);
-    const validSet = new Set(validOpts.map((o) => o.id));
+    const validSet = new Set(validOpts.map((o) => Number(o.id)));
     const uniqueSelected = Array.from(new Set((optionIds || []).map(Number).filter((id) => validSet.has(id))));
 
-    await run('BEGIN TRANSACTION');
+    const client = await pool.connect();
     try {
-        await run(`DELETE FROM votes WHERE schedule_id = ? AND employee_id = ?`, [scheduleId, cleanEmpId]);
+        await client.query('BEGIN');
+        await client.query(
+            convertSql(`DELETE FROM votes WHERE schedule_id = ? AND employee_id = ?`),
+            [scheduleId, cleanEmpId]
+        );
         for (const optId of uniqueSelected) {
-            await run(
-                `INSERT INTO votes (schedule_id, option_id, employee_id, member_name, department, status, comment, updated_at)
-                 VALUES (?, ?, ?, ?, ?, 'attending', ?, datetime('now', 'localtime'))`,
+            await client.query(
+                convertSql(`INSERT INTO votes (schedule_id, option_id, employee_id, member_name, department, status, comment, updated_at)
+                 VALUES (?, ?, ?, ?, ?, 'attending', ?, CURRENT_TIMESTAMP)`),
                 [scheduleId, optId, cleanEmpId, cleanName, cleanDept, cleanComment]
             );
         }
-        await run('COMMIT');
+        await client.query('COMMIT');
     } catch (err) {
-        await run('ROLLBACK').catch(() => {});
+        await client.query('ROLLBACK').catch(() => {});
         throw err;
+    } finally {
+        client.release();
     }
 }
 
@@ -698,7 +727,6 @@ function safeJsonParse(str, fallback) {
     }
 }
 
-
 async function getAllOrders() {
     return all(`SELECT * FROM orders ORDER BY created_at DESC, id DESC`);
 }
@@ -706,7 +734,7 @@ async function getAllOrders() {
 async function createOrder({ item_type, quantity, size, name, employee_id, notes }) {
     const result = await run(
         `INSERT INTO orders (item_type, quantity, size, name, employee_id, notes, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, '신청완료', datetime('now', 'localtime'), datetime('now', 'localtime'))`,
+         VALUES (?, ?, ?, ?, ?, ?, '신청완료', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
         [item_type, quantity, size, name, employee_id, notes || '']
     );
     return get(`SELECT * FROM orders WHERE id = ?`, [result.lastID]);
@@ -720,6 +748,7 @@ async function deleteOrder(id, employee_id) {
 }
 
 module.exports = {
+    pool,
     initDatabase,
     getAllMembers,
     loginMember,

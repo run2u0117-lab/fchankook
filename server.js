@@ -9,10 +9,12 @@ const db = require('./db');
 const app = express();
 const PORT = process.env.PORT || 3100;
 
-// 업로드 폴더 생성
-const uploadDir = path.join(__dirname, 'uploads');
+// 업로드 폴더 생성 (Vercel 서버리스 환경에서는 /tmp/uploads 사용)
+const uploadDir = process.env.VERCEL ? path.join('/tmp', 'uploads') : path.join(__dirname, 'uploads');
 if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
+    try {
+        fs.mkdirSync(uploadDir, { recursive: true });
+    } catch (e) {}
 }
 
 // CORS 및 JSON 파싱
@@ -24,6 +26,26 @@ app.use((req, res, next) => {
     next();
 });
 app.use(express.json({ limit: '2mb' }));
+
+// 서버리스 요청 시 DB 초기화 자동 보장 미들웨어
+let dbInitialized = false;
+app.use(async (req, res, next) => {
+    if (!dbInitialized) {
+        try {
+            await db.initDatabase();
+            dbInitialized = true;
+        } catch (err) {
+            console.error('[FATAL] 데이터베이스 초기화 실패:', err);
+            if (req.path.startsWith('/api/')) {
+                return res.status(503).json({
+                    error: '데이터베이스 연결 실패. Vercel 환경 변수(DATABASE_URL) 설정을 확인해 주세요.',
+                    details: err.message
+                });
+            }
+        }
+    }
+    next();
+});
 
 // 정적 파일 서빙
 app.use('/uploads', express.static(uploadDir));
@@ -557,13 +579,17 @@ app.get('*', (_req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-db.initDatabase()
-    .then(() => {
-        app.listen(PORT, () => {
-            console.log(`[FC Hankook] 사내동아리 일정 투표 & 장소 안내 서버가 http://localhost:${PORT} 에서 실행 중입니다.`);
+// Vercel 서버리스 모듈 내보내기 및 로컬 단독 실행 분기
+if (!process.env.VERCEL) {
+    db.initDatabase()
+        .then(() => {
+            app.listen(PORT, () => {
+                console.log(`[FC Hankook] 사내동아리 일정 투표 & 장소 안내 서버가 http://localhost:${PORT} 에서 실행 중입니다.`);
+            });
+        })
+        .catch((err) => {
+            console.error('[FATAL] 데이터베이스 초기화 실패:', err);
         });
-    })
-    .catch((err) => {
-        console.error('[FATAL] 데이터베이스 초기화 실패:', err);
-        process.exit(1);
-    });
+}
+
+module.exports = app;
