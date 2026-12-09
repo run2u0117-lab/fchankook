@@ -560,6 +560,192 @@ app.delete('/api/orders/:id', async (req, res) => {
     }
 });
 
+// ===== 혁신 발표 & 관리자 설문 API =====
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'innovation2027';
+
+// 관리자 비밀번호 검증
+app.post('/api/admin/verify', (req, res) => {
+    const { password } = req.body || {};
+    if (password === ADMIN_PASSWORD) {
+        return res.json({ success: true, message: '관리자 인증이 완료되었습니다.' });
+    }
+    return res.status(401).json({ error: '관리자 비밀번호가 일치하지 않습니다.' });
+});
+
+// 발표 목록 조회
+app.get('/api/presentations', async (req, res) => {
+    try {
+        const presentations = await db.getAllPresentations();
+        res.json(presentations);
+    } catch (err) {
+        console.error('[ERROR] GET /api/presentations:', err);
+        res.status(500).json({ error: '발표 목록을 불러오는 중 오류가 발생했습니다.' });
+    }
+});
+
+// 발표 단건 조회
+app.get('/api/presentations/:id', async (req, res) => {
+    try {
+        const id = parseInt(req.params.id, 10);
+        if (isNaN(id)) return res.status(400).json({ error: '유효한 발표 ID가 아닙니다.' });
+        const presentation = await db.getPresentationById(id);
+        if (!presentation) return res.status(404).json({ error: '해당 발표를 찾을 수 없습니다.' });
+        res.json(presentation);
+    } catch (err) {
+        console.error('[ERROR] GET /api/presentations/:id:', err);
+        res.status(500).json({ error: '발표 상세 정보를 불러오는 중 오류가 발생했습니다.' });
+    }
+});
+
+// 발표 등록 (멀티파트 첨부파일 또는 JSON 지원)
+app.post('/api/presentations', upload.array('attachments', 5), async (req, res) => {
+    try {
+        const body = req.body || {};
+        const {
+            event_date,
+            presenter_name,
+            department,
+            employee_id,
+            title,
+            problem_def,
+            solution_knowhow,
+            improvement_effect,
+            shared_assets
+        } = body;
+
+        if (!event_date || !presenter_name || !title || !problem_def || !solution_knowhow || !improvement_effect) {
+            return res.status(400).json({
+                error: '날짜, 발표자, 제목, 문제 정의, 해결 노하우, 개선 효과는 필수 입력 항목입니다.'
+            });
+        }
+
+        // 기존 첨부파일 목록 파싱
+        let problem_attachments = [];
+        if (body.existing_attachments) {
+            try {
+                problem_attachments = JSON.parse(body.existing_attachments);
+            } catch (e) {
+                if (Array.isArray(body.existing_attachments)) problem_attachments = body.existing_attachments;
+            }
+        } else if (body.problem_attachments) {
+            try {
+                problem_attachments = typeof body.problem_attachments === 'string' ? JSON.parse(body.problem_attachments) : body.problem_attachments;
+            } catch (e) {}
+        }
+
+        // 새로 업로드된 파일 추가
+        if (req.files && req.files.length > 0) {
+            for (const file of req.files) {
+                problem_attachments.push(`/uploads/${file.filename}`);
+            }
+        }
+
+        const newPres = await db.createPresentation({
+            event_date: String(event_date).trim(),
+            presenter_name: String(presenter_name).trim(),
+            department: String(department || '').trim(),
+            employee_id: String(employee_id || '').trim(),
+            title: String(title).trim(),
+            problem_def: String(problem_def).trim(),
+            problem_attachments,
+            solution_knowhow: String(solution_knowhow).trim(),
+            improvement_effect: String(improvement_effect).trim(),
+            shared_assets: String(shared_assets || '').trim()
+        });
+
+        broadcastEvent('presentations_updated', { action: 'create', presentation: newPres });
+        res.status(201).json(newPres);
+    } catch (err) {
+        console.error('[ERROR] POST /api/presentations:', err);
+        res.status(500).json({ error: '발표 등록 중 오류가 발생했습니다.' });
+    }
+});
+
+// 발표 수정
+app.put('/api/presentations/:id', upload.array('attachments', 5), async (req, res) => {
+    try {
+        const id = parseInt(req.params.id, 10);
+        if (isNaN(id)) return res.status(400).json({ error: '유효한 발표 ID가 아닙니다.' });
+
+        const body = req.body || {};
+        let problem_attachments = [];
+        if (body.existing_attachments) {
+            try {
+                problem_attachments = JSON.parse(body.existing_attachments);
+            } catch (e) {
+                if (Array.isArray(body.existing_attachments)) problem_attachments = body.existing_attachments;
+            }
+        }
+
+        if (req.files && req.files.length > 0) {
+            for (const file of req.files) {
+                problem_attachments.push(`/uploads/${file.filename}`);
+            }
+        }
+
+        const updated = await db.updatePresentation(id, {
+            event_date: String(body.event_date).trim(),
+            presenter_name: String(body.presenter_name).trim(),
+            department: String(body.department || '').trim(),
+            title: String(body.title).trim(),
+            problem_def: String(body.problem_def).trim(),
+            problem_attachments,
+            solution_knowhow: String(body.solution_knowhow).trim(),
+            improvement_effect: String(body.improvement_effect).trim(),
+            shared_assets: String(body.shared_assets || '').trim()
+        });
+
+        broadcastEvent('presentations_updated', { action: 'update', presentation: updated });
+        res.json(updated);
+    } catch (err) {
+        console.error('[ERROR] PUT /api/presentations/:id:', err);
+        res.status(500).json({ error: '발표 수정 중 오류가 발생했습니다.' });
+    }
+});
+
+// 발표 삭제
+app.delete('/api/presentations/:id', async (req, res) => {
+    try {
+        const id = parseInt(req.params.id, 10);
+        if (isNaN(id)) return res.status(400).json({ error: '유효한 발표 ID가 아닙니다.' });
+        await db.deletePresentation(id);
+        broadcastEvent('presentations_updated', { action: 'delete', id });
+        res.json({ success: true, message: '발표가 성공적으로 삭제되었습니다.' });
+    } catch (err) {
+        console.error('[ERROR] DELETE /api/presentations/:id:', err);
+        res.status(500).json({ error: '발표 삭제 중 오류가 발생했습니다.' });
+    }
+});
+
+// 관리자 전용 설문 조사 결과 등록 및 수정 API
+app.post('/api/presentations/:id/survey', async (req, res) => {
+    try {
+        const id = parseInt(req.params.id, 10);
+        if (isNaN(id)) return res.status(400).json({ error: '유효한 발표 ID가 아닙니다.' });
+
+        const reqPassword = req.headers['x-admin-password'] || (req.body && req.body.admin_password);
+        if (reqPassword !== ADMIN_PASSWORD) {
+            return res.status(403).json({ error: '관리자 비밀번호가 올바르지 않아 설문 결과를 수정할 수 없습니다.' });
+        }
+
+        const surveyData = {
+            rating_score: req.body.rating_score,
+            applicability_score: req.body.applicability_score,
+            response_count: req.body.response_count,
+            positive_rate: req.body.positive_rate,
+            qualitative_feedback: req.body.qualitative_feedback,
+            admin_notes: req.body.admin_notes
+        };
+
+        const updatedPres = await db.upsertPresentationSurvey(id, surveyData);
+        broadcastEvent('presentations_updated', { action: 'survey_update', presentation: updatedPres });
+        res.json(updatedPres);
+    } catch (err) {
+        console.error('[ERROR] POST /api/presentations/:id/survey:', err);
+        res.status(500).json({ error: '설문 결과 저장 중 오류가 발생했습니다.' });
+    }
+});
+
 // Multer 및 공통 에러 핸들러
 app.use((err, _req, res, _next) => {
     if (err instanceof multer.MulterError) {

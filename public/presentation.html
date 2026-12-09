@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e293b" />
+  <title>팀 업무 혁신 & 노하우 발표 공유 시스템</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    :root {
+      --pres-primary: #2563eb;
+      --pres-primary-hover: #1d4ed8;
+      --pres-success: #10b981;
+      --pres-warning: #f59e0b;
+      --pres-danger: #ef4444;
+      --pres-purple: #8b5cf6;
+      --pres-bg: #0f172a;
+      --pres-card-bg: #1e293b;
+      --pres-border: #334155;
+      --pres-text: #f8fafc;
+      --pres-muted: #94a3b8;
+    }
+
+    body.presentation-app {
+      background-color: var(--pres-bg);
+      color: var(--pres-text);
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+    }
+
+    .pres-header {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      border-bottom: 1px solid var(--pres-border);
+      padding: 1.25rem 2rem;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(12px);
+    }
+
+    .pres-header-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .pres-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .pres-brand-badge {
+      font-size: 1.8rem;
+      background: rgba(37, 99, 235, 0.2);
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      width: 46px;
+      height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+    }
+
+    .pres-brand h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+
+    .pres-brand p {
+      font-size: 0.82rem;
+      color: var(--pres-muted);
+      margin: 2px 0 0 0;
+    }
+
+    .pres-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .pres-btn {
+      padding: 0.6rem 1.15rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      transition: all 0.2s ease;
+      border: none;
+    }
+
+    .pres-btn-primary {
+      background: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+    }
+
+    .pres-btn-primary:hover {
+      background: #1d4ed8;
+      transform: translateY(-1px);
+    }
+
+    .pres-btn-admin {
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fbbf24;
+    }
+
+    .pres-btn-admin:hover {
+      background: rgba(245, 158, 11, 0.25);
+    }
+
+    .pres-btn-admin.verified {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #34d399;
+    }
+
+    .pres-btn-secondary {
+      background: #334155;
+      color: #e2e8f0;
+    }
+
+    .pres-btn-secondary:hover {
+      background: #475569;
+    }
+
+    .pres-container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem 5rem 1.5rem;
+    }
+
+    /* 포맷 안내 배너 */
+    .pres-guide-banner {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.12) 0%, rgba(139, 92, 246, 0.12) 100%);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      border-radius: 14px;
+      padding: 1.25rem 1.75rem;
+      margin-bottom: 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .pres-guide-banner-header {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #60a5fa;
+    }
+
+    .pres-guide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 0.85rem;
+      margin-top: 0.5rem;
+    }
+
+    .pres-guide-item {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(51, 65, 85, 0.6);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+    }
+
+    .pres-guide-item-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-bottom: 0.3rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .pres-guide-item-desc {
+      font-size: 0.78rem;
+      color: var(--pres-muted);
+      line-height: 1.45;
+      margin: 0;
+    }
+
+    /* 필터 및 컨트롤 바 */
+    .pres-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 1.75rem;
+      background: var(--pres-card-bg);
+      border: 1px solid var(--pres-border);
+      border-radius: 12px;
+      padding: 0.85rem 1.25rem;
+    }
+
+    .pres-toolbar-left, .pres-toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .pres-search-input, .pres-date-filter {
+      background: #0f172a;
+      border: 1px solid var(--pres-border);
+      color: #f8fafc;
+      padding: 0.55rem 0.95rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      outline: none;
+    }
+
+    .pres-search-input:focus, .pres-date-filter:focus {
+      border-color: #3b82f6;
+    }
+
+    /* 발표 카드 목록 */
+    .pres-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1.75rem;
+    }
+
+    .pres-card {
+      background: var(--pres-card-bg);
+      border: 1px solid var(--pres-border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .pres-card:hover {
+      border-color: #3b82f6;
+    }
+
+    .pres-card-header {
+      padding: 1.35rem 1.75rem;
+      background: rgba(15, 23, 42, 0.5);
+      border-bottom: 1px solid var(--pres-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .pres-card-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      margin-bottom: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .pres-date-badge {
+      background: rgba(37, 99, 235, 0.2);
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      color: #93c5fd;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 0.3rem 0.65rem;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .pres-presenter-badge {
+      background: rgba(139, 92, 246, 0.15);
+      border: 1px solid rgba(139, 92, 246, 0.35);
+      color: #c4b5fd;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.3rem 0.65rem;
+      border-radius: 6px;
+    }
+
+    .pres-card-title {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin: 0;
+      color: #ffffff;
+      line-height: 1.4;
+    }
+
+    .pres-card-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .pres-icon-btn {
+      background: transparent;
+      border: 1px solid var(--pres-border);
+      color: var(--pres-muted);
+      border-radius: 6px;
+      padding: 0.45rem 0.7rem;
+      font-size: 0.82rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      transition: all 0.2s;
+    }
+
+    .pres-icon-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+    }
+
+    .pres-icon-btn.delete:hover {
+      background: rgba(239, 68, 68, 0.2);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+
+    /* 포맷 섹션 본문 4분할 */
+    .pres-card-body {
+      padding: 1.75rem;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+    }
+
+    @media (min-width: 992px) {
+      .pres-card-body {
+        grid-template-columns: 1fr 1fr;
+      }
+      .pres-section.full-width {
+        grid-column: span 2;
+      }
+    }
+
+    .pres-section {
+      background: #151f32;
+      border: 1px solid rgba(51, 65, 85, 0.8);
+      border-radius: 12px;
+      padding: 1.25rem 1.4rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .pres-section-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.6);
+    }
+
+    .pres-section-title.problem { color: #f87171; }
+    .pres-section-title.solution { color: #60a5fa; }
+    .pres-section-title.impact { color: #34d399; }
+    .pres-section-title.assets { color: #a78bfa; }
+    .pres-section-title.survey { color: #fbbf24; }
+
+    .pres-section-content {
+      font-size: 0.9rem;
+      line-height: 1.65;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* 첨부 썸네일 갤러리 */
+    .pres-attachments-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-top: 0.5rem;
+    }
+
+    .pres-attachment-thumb {
+      width: 90px;
+      height: 70px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      cursor: pointer;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+
+    .pres-attachment-thumb:hover {
+      transform: scale(1.05);
+      border-color: #60a5fa;
+    }
+
+    /* 코드 및 템플릿 복사 박스 */
+    .pres-code-box {
+      background: #090d16;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+      font-family: Consolas, monospace;
+      font-size: 0.84rem;
+      color: #e2e8f0;
+      position: relative;
+      overflow-x: auto;
+    }
+
+    .pres-copy-btn {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #94a3b8;
+      border-radius: 4px;
+      padding: 0.25rem 0.55rem;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+
+    .pres-copy-btn:hover {
+      background: #334155;
+      color: #ffffff;
+    }
+
+    /* 관리자 설문 조사 결과 박스 */
+    .pres-survey-box {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(15, 23, 42, 0.8) 100%);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 12px;
+      padding: 1.25rem 1.4rem;
+    }
+
+    .pres-survey-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .pres-survey-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .pres-stat-card {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(245, 158, 11, 0.2);
+      border-radius: 8px;
+      padding: 0.75rem;
+      text-align: center;
+    }
+
+    .pres-stat-val {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: #fbbf24;
+      margin-top: 0.2rem;
+    }
+
+    .pres-stat-lbl {
+      font-size: 0.75rem;
+      color: var(--pres-muted);
+    }
+
+    .pres-survey-feedback {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(51, 65, 85, 0.5);
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+      font-size: 0.86rem;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      line-height: 1.5;
+    }
+
+    /* 모달 공통 */
+    .pres-modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 1.5rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .pres-modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .pres-modal {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      max-width: 780px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pres-modal-header {
+      padding: 1.25rem 1.75rem;
+      border-bottom: 1px solid #334155;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .pres-modal-header h2 {
+      margin: 0;
+      font-size: 1.2rem;
+      color: #ffffff;
+    }
+
+    .pres-modal-close {
+      background: none;
+      border: none;
+      color: #94a3b8;
+      font-size: 1.5rem;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .pres-modal-body {
+      padding: 1.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .pres-form-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+    }
+
+    .pres-form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .pres-form-label {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #f1f5f9;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .pres-form-label .req {
+      color: #f87171;
+    }
+
+    .pres-form-desc {
+      font-size: 0.78rem;
+      color: #94a3b8;
+      margin: 0 0 0.3rem 0;
+    }
+
+    .pres-input, .pres-textarea {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      color: #f8fafc;
+      padding: 0.65rem 0.95rem;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .pres-input:focus, .pres-textarea:focus {
+      border-color: #3b82f6;
+    }
+
+    .pres-textarea {
+      min-height: 90px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .pres-modal-footer {
+      padding: 1.25rem 1.75rem;
+      border-top: 1px solid #334155;
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.75rem;
+      background: rgba(15, 23, 42, 0.4);
+    }
+
+    /* 이미지 라이트박스 */
+    .pres-lightbox {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+
+    .pres-lightbox.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .pres-lightbox img {
+      max-width: 90vw;
+      max-height: 85vh;
+      border-radius: 8px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+    }
+  </style>
+</head>
+<body class="presentation-app">
+  <!-- 상단 네비게이션 헤더 -->
+  <header class="pres-header">
+    <div class="pres-header-inner">
+      <a href="/" class="pres-brand">
+        <div class="pres-brand-badge">💡</div>
+        <div>
+          <h1>팀 업무 혁신 & 노하우 발표 포털</h1>
+          <p>원하는 날짜를 선택하여 노하우를 등록하고 4대 규격 포맷으로 정리 공유</p>
+        </div>
+      </a>
+
+      <div class="pres-header-actions">
+        <a href="/" class="pres-btn pres-btn-secondary" title="FC한국 동아리 홈으로 이동">⚽ 동아리 포털 홈</a>
+        <button type="button" class="pres-btn pres-btn-admin" id="adminToggleBtn">
+          <span id="adminBtnIcon">🔒</span>
+          <span id="adminBtnText">관리자 모드</span>
+        </button>
+        <button type="button" class="pres-btn pres-btn-primary" id="openCreateBtn">
+          <span>+ 발표 신청 및 노하우 등록</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 컨테이너 -->
+  <main class="pres-container">
+    <!-- 4대 규격 포맷 안내 배너 -->
+    <section class="pres-guide-banner">
+      <div class="pres-guide-banner-header">
+        <span>📋 팀 발표 표준 4대 포맷 가이드라인</span>
+      </div>
+      <div class="pres-guide-grid">
+        <div class="pres-guide-item">
+          <div class="pres-guide-item-title problem" style="color: #f87171;">
+            <span>1. 🚨 문제 정의</span>
+          </div>
+          <p class="pres-guide-item-desc">
+            기존 방식에서 겪었던 구체적 불편함, 반복 작업에 낭비된 시간 및 비용 기재 (현황 사진/영상/캡처 첨부 권장)
+          </p>
+        </div>
+
+        <div class="pres-guide-item">
+          <div class="pres-guide-item-title solution" style="color: #60a5fa;">
+            <span>2. 💡 해결 노하우</span>
+          </div>
+          <p class="pres-guide-item-desc">
+            동료가 오늘 즉시 따라 할 수 있는 Step-by-Step 설정 가이드, 단축키, 프롬프트 등 구동 시연
+          </p>
+        </div>
+
+        <div class="pres-guide-item">
+          <div class="pres-guide-item-title impact" style="color: #34d399;">
+            <span>3. 📈 개선 효과</span>
+          </div>
+          <p class="pres-guide-item-desc">
+            정량적 수치 단축(ex. 3시간 ➔ 15분) 및 정성적 체감(업무 스트레스 감소, 휴먼 에러 제로) 작성
+          </p>
+        </div>
+
+        <div class="pres-guide-item">
+          <div class="pres-guide-item-title assets" style="color: #a78bfa;">
+            <span>4. 🔗 공유 자산</span>
+          </div>
+          <p class="pres-guide-item-desc">
+            듣는 동료들이 복사해서 바로 쓸 수 있는 템플릿 링크, 자동화 코드, 매크로 등 공유
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 필터 및 검색 툴바 -->
+    <div class="pres-toolbar">
+      <div class="pres-toolbar-left">
+        <label for="filterDate" style="font-size: 0.86rem; color: var(--pres-muted);">날짜별 보기:</label>
+        <input type="date" id="filterDate" class="pres-date-filter" />
+        <button type="button" class="pres-btn pres-btn-secondary" id="resetFilterBtn" style="padding: 0.5rem 0.8rem; font-size: 0.8rem;">전체 보기</button>
+      </div>
+
+      <div class="pres-toolbar-right">
+        <input type="text" id="searchInput" class="pres-search-input" placeholder="제목, 발표자, 키워드 검색..." />
+        <span id="presentationCount" style="font-size: 0.85rem; color: var(--pres-muted);">0건 등록됨</span>
+      </div>
+    </div>
+
+    <!-- 발표 목록 카드 렌더링 영역 -->
+    <div class="pres-list" id="presentationList">
+      <div style="text-align: center; padding: 3rem; color: var(--pres-muted);">
+        발표 목록을 불러오는 중입니다...
+      </div>
+    </div>
+  </main>
+
+  <!-- 1. 발표 등록/수정 모달 -->
+  <div class="pres-modal-overlay" id="presModal">
+    <div class="pres-modal">
+      <div class="pres-modal-header">
+        <h2 id="modalTitle">혁신 노하우 발표 등록</h2>
+        <button type="button" class="pres-modal-close" id="closePresModalBtn">&times;</button>
+      </div>
+      <form id="presForm">
+        <input type="hidden" id="formPresId" value="" />
+        <div class="pres-modal-body">
+          <div class="pres-form-row">
+            <div class="pres-form-group">
+              <label class="pres-form-label" for="formDate">희망 발표 일자 <span class="req">*</span></label>
+              <input type="date" id="formDate" class="pres-input" required />
+            </div>
+            <div class="pres-form-group">
+              <label class="pres-form-label" for="formPresenter">발표자 이름 <span class="req">*</span></label>
+              <input type="text" id="formPresenter" class="pres-input" placeholder="예: 홍길동" required />
+            </div>
+            <div class="pres-form-group">
+              <label class="pres-form-label" for="formDept">소속 팀 / 부서</label>
+              <input type="text" id="formDept" class="pres-input" placeholder="예: 전략기획팀" />
+            </div>
+          </div>
+
+          <div class="pres-form-group">
+            <label class="pres-form-label" for="formPresTitle">발표 제목 <span class="req">*</span></label>
+            <input type="text" id="formPresTitle" class="pres-input" placeholder="예: Power Automate를 활용한 주간 보고서 15분 자동화" required />
+          </div>
+
+          <hr style="border: 0; border-top: 1px solid #334155; margin: 0.5rem 0;" />
+
+          <!-- 1. 문제 정의 -->
+          <div class="pres-form-group">
+            <label class="pres-form-label" for="formProblem">
+              <span style="color: #f87171;">1. 🚨 문제 정의</span> <span class="req">*</span>
+            </label>
+            <p class="pres-form-desc">기존 방식에서 겪었던 구체적 불편함, 반복 작업에 낭비된 시간, 비용 등을 기재해 주세요.</p>
+            <textarea id="formProblem" class="pres-textarea" placeholder="- 매주 금요일마다 12개 부서 엑셀 파일을 일일이 복사/붙여넣기 진행하여 3시간 소요&#10;- 단순 복사 누락으로 인한 휴먼 에러 빈번 발생..." required></textarea>
+          </div>
+
+          <!-- 첨부파일 (사진/영상/캡처) -->
+          <div class="pres-form-group">
+            <label class="pres-form-label" for="formFiles">
+              <span>📷 현황 확인 사진 및 캡처본 첨부 (최대 5장)</span>
+            </label>
+            <input type="file" id="formFiles" multiple accept="image/*" class="pres-input" />
+            <div id="existingAttachmentsPreview" class="pres-attachments-grid"></div>
+          </div>
+
+          <!-- 2. 해결 노하우 -->
+          <div class="pres-form-group">
+            <label class="pres-form-label" for="formSolution">
+              <span style="color: #60a5fa;">2. 💡 해결 노하우</span> <span class="req">*</span>
+            </label>
+            <p class="pres-form-desc">동료가 오늘 즉시 따라 할 수 있는 Step-by-Step 설정 가이드, 단축키, 프롬프트 등을 상세히 적어주세요.</p>
+            <textarea id="formSolution" class="pres-textarea" style="min-height: 120px;" placeholder="Step 1: Power Automate 트리거 설정&#10;Step 2: 이메일 첨부파일 자동 저장&#10;* 유용한 프롬프트: '아래 엑셀 표에서 전주 대비 10% 이상 변동된 행만 요약해줘'..." required></textarea>
+          </div>
+
+          <!-- 3. 개선 효과 -->
+          <div class="pres-form-group">
+            <label class="pres-form-label" for="formImpact">
+              <span style="color: #34d399;">3. 📈 개선 효과</span> <span class="req">*</span>
+            </label>
+            <p class="pres-form-desc">정량적 수치 단축(ex. 3시간 ➔ 15분) 및 정성적 체감(업무 스트레스 감소, 휴먼 에러 제로)을 작성해 주세요.</p>
+            <textarea id="formImpact" class="pres-textarea" placeholder="[정량적 효과] 주간 소요 시간 3시간 ➔ 15분 단축 (92% 효율화)&#10;[정성적 효과] 금요일 야근 스트레스 해소, 데이터 누락 에러 0건 달성" required></textarea>
+          </div>
+
+          <!-- 4. 공유 자산 -->
+          <div class="pres-form-group">
+            <label class="pres-form-label" for="formAssets">
+              <span style="color: #a78bfa;">4. 🔗 공유 자산</span>
+            </label>
+            <p class="pres-form-desc">듣는 동료들이 바로 복사해서 쓸 수 있는 템플릿 링크 또는 자동화 코드를 공유해 주세요.</p>
+            <textarea id="formAssets" class="pres-textarea" placeholder="- 템플릿 링크: https://...&#10;- 자동화 매크로 코드 / 스니펫:..."></textarea>
+          </div>
+        </div>
+        <div class="pres-modal-footer">
+          <button type="button" class="pres-btn pres-btn-secondary" id="cancelPresModalBtn">취소</button>
+          <button type="submit" class="pres-btn pres-btn-primary" id="savePresBtn">발표 등록 완료</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. 관리자 비밀번호 로그인 모달 -->
+  <div class="pres-modal-overlay" id="adminModal">
+    <div class="pres-modal" style="max-width: 420px;">
+      <div class="pres-modal-header">
+        <h2>🔒 관리자 모드 인증</h2>
+        <button type="button" class="pres-modal-close" id="closeAdminModalBtn">&times;</button>
+      </div>
+      <form id="adminForm">
+        <div class="pres-modal-body">
+          <p style="font-size: 0.88rem; color: #cbd5e1; margin: 0 0 0.5rem 0;">
+            설문 조사 결과 입력 및 수정 권한을 활성화하려면 관리자 비밀번호를 입력해 주세요.
+          </p>
+          <div class="pres-form-group">
+            <label class="pres-form-label" for="adminPwInput">관리자 비밀번호</label>
+            <input type="password" id="adminPwInput" class="pres-input" placeholder="비밀번호 입력" required autocomplete="current-password" />
+          </div>
+          <div id="adminErrorMsg" style="color: #f87171; font-size: 0.82rem; display: none;"></div>
+        </div>
+        <div class="pres-modal-footer">
+          <button type="button" class="pres-btn pres-btn-secondary" id="cancelAdminBtn">취소</button>
+          <button type="submit" class="pres-btn pres-btn-primary">인증하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. 관리자 전용 설문 조사 결과 입력/수정 모달 -->
+  <div class="pres-modal-overlay" id="surveyModal">
+    <div class="pres-modal" style="max-width: 640px;">
+      <div class="pres-modal-header">
+        <h2 id="surveyModalTitle">📊 설문 조사 결과 입력 및 수정 (관리자 전용)</h2>
+        <button type="button" class="pres-modal-close" id="closeSurveyModalBtn">&times;</button>
+      </div>
+      <form id="surveyForm">
+        <input type="hidden" id="surveyPresId" value="" />
+        <div class="pres-modal-body">
+          <div class="pres-form-row">
+            <div class="pres-form-group">
+              <label class="pres-form-label" for="surveyRating">종합 만족도 평점 (5점 만점)</label>
+              <input type="number" step="0.1" min="1" max="5" id="surveyRating" class="pres-input" placeholder="예: 4.9" required />
+            </div>
+            <div class="pres-form-group">
+              <label class="pres-form-label" for="surveyApplicability">업무 적용성 평점 (5점 만점)</label>
+              <input type="number" step="0.1" min="1" max="5" id="surveyApplicability" class="pres-input" placeholder="예: 4.8" required />
+            </div>
+          </div>
+
+          <div class="pres-form-row">
+            <div class="pres-form-group">
+              <label class="pres-form-label" for="surveyResponses">설문 참여 인원 (명)</label>
+              <input type="number" min="0" id="surveyResponses" class="pres-input" placeholder="예: 25" required />
+            </div>
+            <div class="pres-form-group">
+              <label class="pres-form-label" for="surveyPositiveRate">긍정 응답률 (%)</label>
+              <input type="number" step="0.1" min="0" max="100" id="surveyPositiveRate" class="pres-input" placeholder="예: 96.0" required />
+            </div>
+          </div>
+
+          <div class="pres-form-group">
+            <label class="pres-form-label" for="surveyFeedback">참여자 정성 피드백 및 의견</label>
+            <textarea id="surveyFeedback" class="pres-textarea" style="min-height: 100px;" placeholder="- '당장 우리 팀 주간 보고에 적용해보겠습니다.'&#10;- 'Step-by-Step 설명 덕분에 초보자도 이해하기 쉬웠습니다.'"></textarea>
+          </div>
+
+          <div class="pres-form-group">
+            <label class="pres-form-label" for="surveyAdminNotes">운영진/관리자 평가 메모</label>
+            <textarea id="surveyAdminNotes" class="pres-textarea" placeholder="우수 사례 선정 및 사내 전파 추천 메모..."></textarea>
+          </div>
+        </div>
+        <div class="pres-modal-footer">
+          <button type="button" class="pres-btn pres-btn-secondary" id="cancelSurveyBtn">닫기</button>
+          <button type="submit" class="pres-btn pres-btn-primary">설문 결과 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 이미지 라이트박스 -->
+  <div class="pres-lightbox" id="imageLightbox">
+    <img id="lightboxImg" src="" alt="첨부 이미지 확대" />
+  </div>
+
+  <script src="/presentation.js"></script>
+</body>
+</html>

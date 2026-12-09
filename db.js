@@ -186,6 +186,39 @@ async function _doInitDatabase() {
         );
     `);
 
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS presentations (
+            id SERIAL PRIMARY KEY,
+            event_date VARCHAR(50) NOT NULL,
+            presenter_name VARCHAR(100) NOT NULL,
+            department VARCHAR(100) DEFAULT '',
+            employee_id VARCHAR(100) DEFAULT '',
+            title VARCHAR(255) NOT NULL,
+            problem_def TEXT NOT NULL,
+            problem_attachments TEXT DEFAULT '[]',
+            solution_knowhow TEXT NOT NULL,
+            improvement_effect TEXT NOT NULL,
+            shared_assets TEXT DEFAULT '',
+            created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        );
+    `);
+
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS presentation_surveys (
+            id SERIAL PRIMARY KEY,
+            presentation_id INTEGER NOT NULL REFERENCES presentations(id) ON DELETE CASCADE,
+            rating_score NUMERIC(3, 1) DEFAULT 5.0,
+            applicability_score NUMERIC(3, 1) DEFAULT 5.0,
+            response_count INTEGER DEFAULT 0,
+            positive_rate NUMERIC(5, 1) DEFAULT 100.0,
+            qualitative_feedback TEXT DEFAULT '',
+            admin_notes TEXT DEFAULT '',
+            created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        );
+    `);
+
     // 초기 장소 데이터 여부 확인 후 시드
     const venueCountRes = await get('SELECT COUNT(*) AS count FROM venues');
     const venueCount = venueCountRes ? parseInt(venueCountRes.count, 10) : 0;
@@ -369,6 +402,47 @@ async function seedInitialData() {
             `INSERT INTO votes (schedule_id, option_id, member_name, department, status, comment) VALUES (?, ?, ?, ?, ?, ?)`,
             v
         );
+    }
+
+    // 5. 초기 혁신 발표 샘플 시드 (포맷 가이드라인 제공)
+    const presCountRes = await get('SELECT COUNT(*) AS count FROM presentations');
+    const presCount = presCountRes ? parseInt(presCountRes.count, 10) : 0;
+    if (presCount === 0) {
+        const p1 = await run(
+            `INSERT INTO presentations (
+                event_date, presenter_name, department, employee_id, title,
+                problem_def, problem_attachments, solution_knowhow, improvement_effect, shared_assets
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+                '2026-12-18',
+                '김민수',
+                '전략기획팀',
+                '20240101',
+                '주간 업무 취합 및 결재 보고서 10분 자동화 (Power Automate + Excel)',
+                '기존 방식의 구체적 불편함:\n- 매주 금요일마다 12개 부서의 실적 엑셀 파일을 일일이 열어 하나의 시트로 복사/붙여넣기 진행.\n- 팀별로 서식이 깨지거나 오탈자가 발생하여 검수 및 수정 작업에 매주 3시간 이상 소요.\n- 복사 누락으로 인한 휴먼 에러 발생 시 재취합 반복으로 야근 빈번 발생.',
+                JSON.stringify(['/assets/venue-pangyo-field.svg']),
+                '동료가 오늘 즉시 따라 할 수 있는 Step-by-Step 설정 가이드:\n1. Power Automate 클라우드 플로우 생성 -> "새 전자 메일이 도착했을 때" 트리거 선택\n2. 첨부 파일 자동 추출 후 SharePoint 지정 폴더에 저장 액션 연결\n3. Office 스크립트 실행: 단축키 및 자동 병합 매크로 구동\n4. 오류 행 자동 하이라이트 및 결재 본문 자동 생성\n* 핵심 프롬프트: "첨부된 12개 부서 실적에서 전주 대비 증감률을 계산하고 변동폭 ±10% 이상인 항목만 3줄 요약해줘"',
+                '정량적 수치 단축:\n- 기존 취합 소요 시간: 3시간(180분) ➔ 15분으로 약 92% 단축!\n\n정성적 체감 효과:\n- 금요일 퇴근 직전 반복 취합으로 인한 업무 스트레스 대폭 감소\n- 단순 복사/붙여넣기 휴먼 에러 0건 달성 및 데이터 정합성 100% 확보',
+                '공유 자산 링크 및 자동화 코드:\n- Power Automate 플로우 템플릿: https://sharepoint.company.local/templates/weekly-report-flow.zip\n- 엑셀 자동 취합 Office Script 코드: function main(workbook: ExcelScript.Workbook) { /* 취합 스크립트 */ }'
+            ]
+        );
+
+        if (p1.lastID) {
+            await run(
+                `INSERT INTO presentation_surveys (
+                    presentation_id, rating_score, applicability_score, response_count, positive_rate, qualitative_feedback, admin_notes
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                [
+                    p1.lastID,
+                    4.9,
+                    4.8,
+                    24,
+                    96.0,
+                    '팀원 실시간 피드백:\n- "매주 금요일마다 고통받던 업무였는데 당장 우리 팀에도 적용해보겠습니다."\n- "Step-by-Step 설명이 너무 친절해서 초보자도 10분 만에 플로우 구성이 가능했음"\n- "공유해 준 템플릿 덕분에 즉시 복사해서 쓸 수 있어 유익했습니다."',
+                    '운영진 평가 메모:\n- 2026년 4분기 우수 혁신 노하우 선정 유력. 타 본부 공유 권장 및 사내 기술 블로그 게재 추천.'
+                ]
+            );
+        }
     }
 }
 
@@ -747,6 +821,128 @@ async function deleteOrder(id, employee_id) {
     return run(`DELETE FROM orders WHERE id = ?`, [id]);
 }
 
+// ===== 혁신 발표 및 설문 관리 함수 =====
+async function getAllPresentations() {
+    const rows = await all(`
+        SELECT p.*,
+               s.id AS survey_id,
+               s.rating_score,
+               s.applicability_score,
+               s.response_count,
+               s.positive_rate,
+               s.qualitative_feedback,
+               s.admin_notes,
+               s.updated_at AS survey_updated_at
+        FROM presentations p
+        LEFT JOIN presentation_surveys s ON p.id = s.presentation_id
+        ORDER BY p.event_date ASC, p.id DESC
+    `);
+    return rows.map((r) => ({
+        ...r,
+        problem_attachments: safeJsonParse(r.problem_attachments, [])
+    }));
+}
+
+async function getPresentationById(id) {
+    const row = await get(`
+        SELECT p.*,
+               s.id AS survey_id,
+               s.rating_score,
+               s.applicability_score,
+               s.response_count,
+               s.positive_rate,
+               s.qualitative_feedback,
+               s.admin_notes,
+               s.updated_at AS survey_updated_at
+        FROM presentations p
+        LEFT JOIN presentation_surveys s ON p.id = s.presentation_id
+        WHERE p.id = ?
+    `, [id]);
+    if (!row) return null;
+    return {
+        ...row,
+        problem_attachments: safeJsonParse(row.problem_attachments, [])
+    };
+}
+
+async function createPresentation({ event_date, presenter_name, department, employee_id, title, problem_def, problem_attachments, solution_knowhow, improvement_effect, shared_assets }) {
+    const attachmentsJson = JSON.stringify(Array.isArray(problem_attachments) ? problem_attachments : []);
+    const res = await run(
+        `INSERT INTO presentations (
+            event_date, presenter_name, department, employee_id, title,
+            problem_def, problem_attachments, solution_knowhow, improvement_effect, shared_assets,
+            created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+        [
+            event_date,
+            presenter_name,
+            department || '',
+            employee_id || '',
+            title,
+            problem_def,
+            attachmentsJson,
+            solution_knowhow,
+            improvement_effect,
+            shared_assets || ''
+        ]
+    );
+    return getPresentationById(res.lastID);
+}
+
+async function updatePresentation(id, data) {
+    const attachmentsJson = JSON.stringify(Array.isArray(data.problem_attachments) ? data.problem_attachments : []);
+    await run(
+        `UPDATE presentations
+         SET event_date = ?, presenter_name = ?, department = ?, title = ?,
+             problem_def = ?, problem_attachments = ?, solution_knowhow = ?,
+             improvement_effect = ?, shared_assets = ?, updated_at = CURRENT_TIMESTAMP
+         WHERE id = ?`,
+        [
+            data.event_date,
+            data.presenter_name,
+            data.department || '',
+            data.title,
+            data.problem_def,
+            attachmentsJson,
+            data.solution_knowhow,
+            data.improvement_effect,
+            data.shared_assets || '',
+            id
+        ]
+    );
+    return getPresentationById(id);
+}
+
+async function deletePresentation(id) {
+    return run(`DELETE FROM presentations WHERE id = ?`, [id]);
+}
+
+async function upsertPresentationSurvey(presentationId, data) {
+    const existing = await get(`SELECT id FROM presentation_surveys WHERE presentation_id = ?`, [presentationId]);
+    const rating = data.rating_score !== undefined && data.rating_score !== '' ? Number(data.rating_score) : 5.0;
+    const applicability = data.applicability_score !== undefined && data.applicability_score !== '' ? Number(data.applicability_score) : 5.0;
+    const responseCount = data.response_count !== undefined && data.response_count !== '' ? parseInt(data.response_count, 10) : 0;
+    const positiveRate = data.positive_rate !== undefined && data.positive_rate !== '' ? Number(data.positive_rate) : 100.0;
+    const qualitative = (data.qualitative_feedback || '').trim();
+    const adminNotes = (data.admin_notes || '').trim();
+
+    if (existing) {
+        await run(
+            `UPDATE presentation_surveys
+             SET rating_score = ?, applicability_score = ?, response_count = ?, positive_rate = ?, qualitative_feedback = ?, admin_notes = ?, updated_at = CURRENT_TIMESTAMP
+             WHERE id = ?`,
+            [rating, applicability, responseCount, positiveRate, qualitative, adminNotes, existing.id]
+        );
+    } else {
+        await run(
+            `INSERT INTO presentation_surveys (presentation_id, rating_score, applicability_score, response_count, positive_rate, qualitative_feedback, admin_notes, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+            [presentationId, rating, applicability, responseCount, positiveRate, qualitative, adminNotes]
+        );
+    }
+    return getPresentationById(presentationId);
+}
+
 module.exports = {
     pool,
     initDatabase,
@@ -770,5 +966,11 @@ module.exports = {
     replaceMemberScheduleVotes,
     getAllOrders,
     createOrder,
-    deleteOrder
+    deleteOrder,
+    getAllPresentations,
+    getPresentationById,
+    createPresentation,
+    updatePresentation,
+    deletePresentation,
+    upsertPresentationSurvey
 };
