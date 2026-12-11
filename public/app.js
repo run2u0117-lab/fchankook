@@ -1577,7 +1577,7 @@ function renderInlineCalendar() {
     <div class="calendar-days-grid">
       ${dayCells}
     </div>
-    <div class="calendar-hint">💡 원하는 일자를 클릭하면 아래 후보 목록에 자동으로 추가됩니다.</div>
+    <div class="calendar-hint">💡 원하는 날짜를 클릭하거나 드래그(밀기)하면 아래 후보 목록에 자동으로 추가됩니다.</div>
   `;
 
   picker.querySelector('#calPrevMonthBtn').addEventListener('click', () => {
@@ -1607,47 +1607,144 @@ function renderInlineCalendar() {
     state.calendar.defaultEnd = e.target.value || '20:00';
   });
 
-  picker.querySelectorAll('[data-cal-date]').forEach((btn) => {
-    btn.addEventListener('click', () => addDateOptionFromCalendar(btn.dataset.calDate));
+  // 클릭 및 드래그(PC 마우스 + 모바일 터치)로 날짜 후보 추가
+  const daysGrid = picker.querySelector('.calendar-days-grid');
+  const dayButtons = Array.from(picker.querySelectorAll('[data-cal-date]'));
+  let dragStartDate = null;
+  let dragEndDate = null;
+  let isDragging = false;
+
+  const getRangeDates = (startStr, endStr) => {
+    const minStr = startStr <= endStr ? startStr : endStr;
+    const maxStr = startStr <= endStr ? endStr : startStr;
+    return dayButtons
+      .map((b) => b.dataset.calDate)
+      .filter((d) => d >= minStr && d <= maxStr);
+  };
+
+  const updateDragHighlight = () => {
+    if (!isDragging || !dragStartDate || !dragEndDate) {
+      dayButtons.forEach((b) => b.classList.remove('drag-selecting'));
+      return;
+    }
+    const minStr = dragStartDate <= dragEndDate ? dragStartDate : dragEndDate;
+    const maxStr = dragStartDate <= dragEndDate ? dragEndDate : dragStartDate;
+    dayButtons.forEach((b) => {
+      const d = b.dataset.calDate;
+      b.classList.toggle('drag-selecting', d >= minStr && d <= maxStr);
+    });
+  };
+
+  const handlePointerMove = (e) => {
+    if (!isDragging) return;
+    if (e.cancelable) e.preventDefault();
+    const target = document.elementFromPoint(e.clientX, e.clientY);
+    const btn = target ? target.closest('[data-cal-date]') : null;
+    if (btn && daysGrid.contains(btn) && btn.dataset.calDate !== dragEndDate) {
+      dragEndDate = btn.dataset.calDate;
+      updateDragHighlight();
+    }
+  };
+
+  const finishDrag = (applySelection) => {
+    if (!isDragging) return;
+    const startStr = dragStartDate;
+    const endStr = dragEndDate;
+    isDragging = false;
+    dragStartDate = null;
+    dragEndDate = null;
+    daysGrid.classList.remove('is-dragging');
+    updateDragHighlight();
+    window.removeEventListener('pointermove', handlePointerMove);
+    window.removeEventListener('pointerup', handlePointerUp);
+    window.removeEventListener('pointercancel', handlePointerCancel);
+
+    if (applySelection && startStr && endStr) {
+      const dates = getRangeDates(startStr, endStr);
+      addDateOptionsFromCalendar(dates);
+    }
+  };
+
+  const handlePointerUp = () => finishDrag(true);
+  const handlePointerCancel = () => finishDrag(false);
+
+  dayButtons.forEach((btn) => {
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      isDragging = true;
+      dragStartDate = btn.dataset.calDate;
+      dragEndDate = btn.dataset.calDate;
+      daysGrid.classList.add('is-dragging');
+      updateDragHighlight();
+      window.addEventListener('pointermove', handlePointerMove, { passive: false });
+      window.addEventListener('pointerup', handlePointerUp);
+      window.addEventListener('pointercancel', handlePointerCancel);
+    });
+
+    // 키보드 접근성 유지 (Enter/Space)
+    btn.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        addDateOptionsFromCalendar([btn.dataset.calDate]);
+      }
+    });
   });
 }
 
-function addDateOptionFromCalendar(dateStr) {
-  const rows = Array.from(document.querySelectorAll('#optionRowsContainer .option-input-row'));
+function addDateOptionsFromCalendar(dateList) {
+  const dates = Array.isArray(dateList) ? dateList : [dateList];
+  if (!dates.length) return;
+
   const startTime = state.calendar.defaultStart || '18:00';
   const endTime = state.calendar.defaultEnd || '20:00';
+  const addedDates = [];
 
-  const isDuplicate = rows.some(
-    (r) =>
-      r.querySelector('.opt-date').value === dateStr &&
-      r.querySelector('.opt-start').value === startTime &&
-      r.querySelector('.opt-end').value === endTime
-  );
-  if (isDuplicate) {
-    showToast(`${formatShortDate(dateStr)} ${startTime}~${endTime} 후보는 이미 추가되어 있습니다.`);
-    return;
-  }
+  for (const dateStr of dates) {
+    const rows = Array.from(document.querySelectorAll('#optionRowsContainer .option-input-row'));
+    const isDuplicate = rows.some(
+      (r) =>
+        r.querySelector('.opt-date').value === dateStr &&
+        r.querySelector('.opt-start').value === startTime &&
+        r.querySelector('.opt-end').value === endTime
+    );
+    if (isDuplicate) continue;
 
-  const parsed = parseDateParts(dateStr);
-  const label = `${parsed.weekday}요일 ${startTime >= '18:00' ? '야간' : startTime < '12:00' ? '오전' : '오후'}`;
+    const parsed = parseDateParts(dateStr);
+    const label = `${parsed.weekday}요일 ${startTime >= '18:00' ? '야간' : startTime < '12:00' ? '오전' : '오후'}`;
 
-  const emptyRow = rows.find((r) => !r.querySelector('.opt-date').value);
-  if (emptyRow) {
-    emptyRow.querySelector('.opt-date').value = dateStr;
-    emptyRow.querySelector('.opt-start').value = startTime;
-    emptyRow.querySelector('.opt-end').value = endTime;
-    if (!emptyRow.querySelector('.opt-label').value) {
-      emptyRow.querySelector('.opt-label').value = label;
+    const emptyRow = rows.find((r) => !r.querySelector('.opt-date').value);
+    if (emptyRow) {
+      emptyRow.querySelector('.opt-date').value = dateStr;
+      emptyRow.querySelector('.opt-start').value = startTime;
+      emptyRow.querySelector('.opt-end').value = endTime;
+      if (!emptyRow.querySelector('.opt-label').value) {
+        emptyRow.querySelector('.opt-label').value = label;
+      }
+    } else {
+      appendOptionRow(dateStr, startTime, endTime, label, null, true);
     }
-  } else {
-    appendOptionRow(dateStr, startTime, endTime, label);
+    addedDates.push(dateStr);
   }
 
   renderInlineCalendar();
-  showToast(`${formatShortDate(dateStr)} 후보가 추가되었습니다.`);
+
+  if (addedDates.length === 0) {
+    if (dates.length === 1) {
+      showToast(`${formatShortDate(dates[0])} ${startTime}~${endTime} 후보는 이미 추가되어 있습니다.`);
+    } else {
+      showToast('선택한 날짜는 이미 모두 추가되어 있습니다.');
+    }
+  } else if (addedDates.length === 1) {
+    showToast(`${formatShortDate(addedDates[0])} 후보가 추가되었습니다.`);
+  } else {
+    showToast(
+      `${formatShortDate(addedDates[0])} ~ ${formatShortDate(addedDates[addedDates.length - 1])} (${addedDates.length}건) 후보가 추가되었습니다.`
+    );
+  }
 }
 
-function appendOptionRow(dateVal = '', startVal = '18:00', endVal = '20:00', labelVal = '', optId = null) {
+function appendOptionRow(dateVal = '', startVal = '18:00', endVal = '20:00', labelVal = '', optId = null, skipCalendarRender = false) {
   const rowsWrap = document.getElementById('optionRowsContainer');
   const row = document.createElement('div');
   row.className = 'option-input-row';
@@ -1675,7 +1772,7 @@ function appendOptionRow(dateVal = '', startVal = '18:00', endVal = '20:00', lab
     }
   });
   rowsWrap.appendChild(row);
-  if (!document.getElementById('inlineCalendarPicker').classList.contains('hidden')) {
+  if (!skipCalendarRender && !document.getElementById('inlineCalendarPicker').classList.contains('hidden')) {
     renderInlineCalendar();
   }
 }

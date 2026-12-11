@@ -1669,6 +1669,16 @@ button, input, select, textarea {
   gap: 4px;
 }
 
+.calendar-days-grid {
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.calendar-days-grid.is-dragging {
+  cursor: grabbing;
+}
+
 .calendar-weekdays span {
   text-align: center;
   font-size: 0.74rem;
@@ -1719,6 +1729,19 @@ button, input, select, textarea {
   right: 4px;
   font-size: 0.64rem;
   font-weight: 800;
+}
+
+.calendar-day-btn.drag-selecting {
+  background: rgba(5, 150, 105, 0.22);
+  border-color: var(--primary);
+  color: var(--primary);
+  transform: scale(1.04);
+  box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.18);
+}
+
+.calendar-day-btn.added.drag-selecting {
+  background: var(--primary);
+  color: #ffffff;
 }
 
 .calendar-day-empty {
