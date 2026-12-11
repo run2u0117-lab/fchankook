@@ -2568,15 +2568,21 @@ button, input, select, textarea {
 
 /* 터치 하이라이트 잔상 제거 */
 @media (hover: none) and (pointer: coarse) {
-  button, .nav-btn, .vote-btn, .item-type-card, .btn, .order-badge-uniform {
+  button, .nav-tab, .nav-btn, .vote-btn, .item-type-card, .btn, .order-badge-uniform, .pill {
     -webkit-tap-highlight-color: transparent;
   }
 }
 
-/* 태블릿 & 소형 랩탑 */
+/* 태블릿 & 소형 랩탑 (960px 이하) */
 @media (max-width: 960px) {
   .topbar-inner {
     padding: 10px 18px;
+  }
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+  .ranking-summary-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
   }
   .orders-main-grid {
     grid-template-columns: 1fr;
@@ -2590,13 +2596,15 @@ button, input, select, textarea {
   }
 }
 
-/* 모바일 스마트폰 (아이폰, 갤럭시 등) */
+/* 모바일 스마트폰 (아이폰, 갤럭시 등 680px 이하) */
 @media (max-width: 680px) {
   /* iOS 사파리 폼 입력 시 자동 확대(Auto-zoom) 방지 */
   input[type="text"],
   input[type="number"],
   input[type="date"],
   input[type="time"],
+  input[type="tel"],
+  input[type="search"],
   select,
   textarea {
     font-size: 16px !important;
@@ -2604,24 +2612,27 @@ button, input, select, textarea {
 
   /* 컨테이너 및 본문 패딩 */
   .container {
-    padding-left: 10px !important;
-    padding-right: 10px !important;
+    padding-left: 12px !important;
+    padding-right: 12px !important;
   }
 
   .main-content {
-    padding: 12px 8px 48px !important;
+    padding: 12px 10px 72px !important;
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
   }
 
-  /* 상단 탑바 및 내비게이션 바 */
+  /* 상단 탑바: 앱 상단바 스타일 */
   .topbar {
     position: sticky;
     top: 0;
-    z-index: 40;
+    z-index: 100;
     padding-top: env(safe-area-inset-top, 0);
+    background: rgba(15, 23, 42, 0.98) !important;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25) !important;
   }
 
   .topbar-inner {
-    padding: 8px 10px !important;
+    padding: 8px 12px !important;
     gap: 8px !important;
     flex-wrap: wrap !important;
   }
@@ -2636,12 +2647,13 @@ button, input, select, textarea {
   }
 
   .brand-logo svg {
-    width: 28px !important;
-    height: 28px !important;
+    width: 26px !important;
+    height: 26px !important;
   }
 
   .brand-title {
-    font-size: 1.05rem !important;
+    font-size: 1.02rem !important;
+    gap: 6px !important;
   }
 
   .brand-desc {
@@ -2649,8 +2661,8 @@ button, input, select, textarea {
   }
 
   .brand-sub {
-    font-size: 0.68rem !important;
-    padding: 1px 6px !important;
+    font-size: 0.65rem !important;
+    padding: 1px 5px !important;
   }
 
   .topbar-actions {
@@ -2658,12 +2670,46 @@ button, input, select, textarea {
     gap: 6px !important;
   }
 
-  .btn-user-badge {
-    padding: 5px 9px !important;
+  /* 모바일 상단 프로필 칩 */
+  .profile-chip {
+    padding: 4px 8px 4px 5px !important;
+    gap: 6px !important;
+  }
+
+  .profile-avatar {
+    width: 26px !important;
+    height: 26px !important;
     font-size: 0.78rem !important;
   }
 
-  /* 4개 메인 탭: 가로 스와이프 터치 내비게이션 */
+  .profile-label strong {
+    font-size: 0.78rem !important;
+    max-width: 65px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .profile-label small {
+    display: none !important;
+  }
+
+  .btn-logout {
+    padding: 5px 8px !important;
+    font-size: 0.75rem !important;
+  }
+
+  .live-badge {
+    padding: 4px 8px !important;
+    font-size: 0.72rem !important;
+    gap: 5px !important;
+  }
+
+  .live-count {
+    display: none !important; /* 공간 절약 */
+  }
+
+  /* 4개 메인 탭: 가로 스크롤 가능한 앱 내비게이션 바 */
   .main-nav {
     width: 100% !important;
     order: 3 !important;
@@ -2677,38 +2723,128 @@ button, input, select, textarea {
     border-radius: 10px !important;
     background: rgba(255, 255, 255, 0.08) !important;
     box-shadow: none !important;
+    margin-top: 2px !important;
   }
 
   .main-nav::-webkit-scrollbar {
     display: none !important;
   }
 
-  .nav-btn {
+  .nav-tab {
     flex: 1 0 auto !important;
     padding: 8px 12px !important;
     font-size: 0.82rem !important;
     text-align: center !important;
     white-space: nowrap !important;
     border-radius: 8px !important;
+    justify-content: center !important;
+    gap: 5px !important;
+  }
+
+  .nav-icon {
+    font-size: 0.95rem !important;
+  }
+
+  /* 섹션 헤더 & 필터 */
+  .section-header {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+    margin-bottom: 16px !important;
+  }
+
+  .section-header h1 {
+    font-size: 1.3rem !important;
+  }
+
+  .section-subtitle {
+    font-size: 0.84rem !important;
+  }
+
+  .header-controls {
+    width: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+
+  .header-controls .btn-primary,
+  .header-controls .btn {
+    width: 100% !important;
+    justify-content: center !important;
+    padding: 11px !important;
+    font-size: 0.9rem !important;
+  }
+
+  .filter-pills {
+    width: 100% !important;
+    display: flex !important;
+    justify-content: space-between !important;
+  }
+
+  .filter-pills .pill {
+    flex: 1 !important;
+    text-align: center !important;
+    padding: 7px 4px !important;
+    font-size: 0.8rem !important;
+  }
+
+  /* 실시간 KPI 요약 그리드 */
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+    margin-bottom: 16px !important;
+  }
+
+  .stat-card {
+    padding: 12px 14px !important;
+    border-radius: 12px !important;
+  }
+
+  .stat-val {
+    font-size: 1.4rem !important;
+  }
+
+  .stat-label {
+    font-size: 0.76rem !important;
   }
 
   /* 첫 진입 및 로그인 화면 */
   .login-screen {
-    padding: 16px 10px !important;
+    padding: 16px 12px !important;
   }
 
   .login-card {
     padding: 24px 18px !important;
     border-radius: 16px !important;
+    max-width: 100% !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15) !important;
+  }
+
+  .login-brand h1 {
+    font-size: 1.4rem !important;
+  }
+
+  .login-submit-btn {
+    width: 100% !important;
+    padding: 13px !important;
+    font-size: 0.98rem !important;
+    border-radius: 10px !important;
   }
 
   /* 일정 & 투표 카드 */
+  .schedules-list {
+    gap: 16px !important;
+  }
+
   .schedule-card {
     border-radius: 14px !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05) !important;
+    overflow: hidden !important;
   }
 
   .schedule-card-head {
-    padding: 14px 16px !important;
+    padding: 14px 14px !important;
     flex-direction: column !important;
     align-items: stretch !important;
     gap: 10px !important;
@@ -2719,14 +2855,31 @@ button, input, select, textarea {
     justify-content: flex-end !important;
     width: 100% !important;
     gap: 6px !important;
+    flex-wrap: wrap !important;
   }
 
   .schedule-title {
-    font-size: 1.05rem !important;
+    font-size: 1.1rem !important;
+  }
+
+  .schedule-meta {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 6px !important;
+  }
+
+  .schedule-venue-bar {
+    padding: 10px 14px !important;
+    font-size: 0.82rem !important;
+  }
+
+  .options-container {
+    padding: 12px 14px !important;
+    gap: 12px !important;
   }
 
   .option-row {
-    padding: 12px 14px !important;
+    padding: 12px 12px !important;
     border-radius: 12px !important;
   }
 
@@ -2738,6 +2891,16 @@ button, input, select, textarea {
 
   .option-date-block {
     width: 100% !important;
+    gap: 10px !important;
+  }
+
+  .date-calendar-pill {
+    min-width: 48px !important;
+    padding: 5px 8px !important;
+  }
+
+  .date-calendar-pill .day {
+    font-size: 1rem !important;
   }
 
   .vote-controls {
@@ -2751,12 +2914,13 @@ button, input, select, textarea {
     justify-content: center !important;
     text-align: center !important;
     padding: 10px 4px !important;
-    font-size: 0.84rem !important;
+    font-size: 0.82rem !important;
     min-height: 42px !important;
     border-radius: 8px !important;
   }
 
   .vote-submit-bar {
+    padding: 12px 14px !important;
     flex-direction: column !important;
     align-items: stretch !important;
     gap: 10px !important;
@@ -2774,19 +2938,45 @@ button, input, select, textarea {
     border-radius: 10px !important;
   }
 
-  /* 참여 누적 실적 섹션 */
+  /* 투표자 명단 칩 */
+  .voters-chips {
+    gap: 5px !important;
+  }
+
+  .voter-chip {
+    padding: 3px 8px !important;
+    font-size: 0.74rem !important;
+  }
+
+  /* 랭킹/참여 누적 실적 섹션 */
+  .ranking-preview-box {
+    margin-bottom: 16px !important;
+  }
+
   .ranking-preview-card {
     flex-direction: column !important;
     align-items: stretch !important;
-    padding: 14px 16px !important;
+    padding: 14px 14px !important;
     gap: 12px !important;
+    border-radius: 12px !important;
   }
 
   .ranking-preview-stat {
     justify-content: space-between !important;
   }
 
-  /* 테이블 가로 스크롤 최적화 */
+  .ranking-summary-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+    margin-bottom: 16px !important;
+  }
+
+  .ranking-summary-item {
+    padding: 12px 14px !important;
+    border-radius: 12px !important;
+  }
+
+  /* 테이블 가로 스크롤 컨테이너 */
   .ranking-table-card,
   .orders-table-wrapper {
     overflow-x: auto !important;
@@ -2794,39 +2984,85 @@ button, input, select, textarea {
     width: 100% !important;
     border-radius: var(--radius-sm) !important;
     box-shadow: inset -4px 0 6px -4px rgba(0,0,0,0.1);
+    margin-bottom: 16px !important;
   }
 
   .ranking-table,
   .orders-table {
-    min-width: 520px !important;
+    min-width: 480px !important;
+  }
+
+  .ranking-table th,
+  .ranking-table td,
+  .orders-table th,
+  .orders-table td {
+    padding: 10px 10px !important;
+    font-size: 0.82rem !important;
   }
 
   /* 구장 정보 */
+  .venue-selector-grid {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+    margin-bottom: 16px !important;
+  }
+
+  .venue-mini-card {
+    padding: 12px 14px !important;
+  }
+
+  .venue-detail-card {
+    border-radius: 14px !important;
+  }
+
   .venue-main-img {
-    height: 200px !important;
+    height: 180px !important;
+  }
+
+  .venue-info-col {
+    padding: 16px 14px !important;
+    gap: 14px !important;
+  }
+
+  .venue-info-top {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+
+  .venue-info-top h2 {
+    font-size: 1.25rem !important;
   }
 
   .venue-badge-overlay {
-    bottom: 10px !important;
-    left: 10px !important;
+    bottom: 8px !important;
+    left: 8px !important;
+  }
+
+  .two-col-info {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
   }
 
   /* 용품 구입 섹션 */
   .orders-kpi-grid {
     grid-template-columns: repeat(2, 1fr) !important;
     gap: 8px !important;
+    margin-bottom: 16px !important;
   }
 
   .order-kpi-card {
     padding: 10px 12px !important;
+    border-radius: 12px !important;
   }
 
   .order-kpi-value {
-    font-size: 1.35rem !important;
+    font-size: 1.3rem !important;
   }
 
   .order-form-card {
-    padding: 18px 14px !important;
+    padding: 16px 14px !important;
+    border-radius: 14px !important;
   }
 
   .item-type-cards-group {
@@ -2840,27 +3076,50 @@ button, input, select, textarea {
 
   .uniform-preview-card {
     padding: 12px !important;
+    border-radius: 12px !important;
+  }
+
+  .uniform-image-container,
+  .size-chart-container {
+    min-height: 160px !important;
+    padding: 8px !important;
   }
 
   .uniform-sample-img,
   .uniform-size-chart-img {
-    max-height: 190px !important;
+    max-height: 180px !important;
   }
 
   .uniform-specs-mini {
     grid-template-columns: 1fr 1fr !important;
   }
 
+  /* 폼 요소 모바일 최적화 */
+  .form-row {
+    flex-direction: column !important;
+    gap: 10px !important;
+  }
+
+  .option-input-row {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+
   /* 팝업 모달 최적화 */
   .modal-backdrop {
     padding: 10px !important;
+    align-items: flex-end !important; /* 모바일 시트 형태 */
   }
 
   .modal-card {
     max-width: 100% !important;
-    max-height: 94vh !important;
-    margin: auto !important;
-    border-radius: 14px !important;
+    width: 100% !important;
+    max-height: 90vh !important;
+    margin: 0 !important;
+    border-bottom-left-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+    border-top-left-radius: 18px !important;
+    border-top-right-radius: 18px !important;
   }
 
   .modal-header {
@@ -2869,22 +3128,47 @@ button, input, select, textarea {
 
   .modal-body {
     padding: 14px 16px !important;
+    max-height: calc(90vh - 120px) !important;
+    overflow-y: auto !important;
   }
 
   .modal-footer {
     padding: 12px 16px !important;
+    flex-direction: column-reverse !important;
+    gap: 8px !important;
   }
 
+  .modal-footer .btn {
+    width: 100% !important;
+    padding: 12px !important;
+  }
+
+  /* 라이트박스 */
   .lightbox-modal {
     padding: 10px !important;
   }
 
   .lightbox-content {
-    max-width: 95vw !important;
+    max-width: 96vw !important;
   }
 
   .lightbox-img {
-    max-height: 75vh !important;
+    max-height: 70vh !important;
+  }
+
+  /* 토스트 알림 모바일 위치 */
+  .toast-container {
+    right: 12px !important;
+    left: 12px !important;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .toast {
+    width: 100% !important;
+    justify-content: center !important;
+    text-align: center !important;
+    font-size: 0.85rem !important;
+    padding: 10px 14px !important;
   }
 }
 
@@ -2898,11 +3182,11 @@ button, input, select, textarea {
     display: none !important;
   }
 
-  .section-header h2 {
-    font-size: 1.2rem !important;
+  .section-header h1 {
+    font-size: 1.18rem !important;
   }
 
-  .nav-btn {
+  .nav-tab {
     padding: 7px 9px !important;
     font-size: 0.76rem !important;
   }
@@ -2912,6 +3196,23 @@ button, input, select, textarea {
   }
 
   .order-kpi-value {
-    font-size: 1.2rem !important;
+    font-size: 1.15rem !important;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr 1fr !important;
+  }
+
+  .stat-val {
+    font-size: 1.25rem !important;
+  }
+
+  .stat-label {
+    font-size: 0.72rem !important;
+  }
+
+  .vote-btn {
+    font-size: 0.78rem !important;
+    padding: 8px 2px !important;
   }
 }
