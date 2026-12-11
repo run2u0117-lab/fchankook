@@ -48,9 +48,10 @@ function convertSql(sql) {
 async function run(sql, params = []) {
     let converted = convertSql(sql);
     const isInsert = /^\s*INSERT\s+INTO/i.test(converted);
+    const isMembersInsert = /^\s*INSERT\s+INTO\s+members\b/i.test(converted);
     const hasReturning = /RETURNING\s+/i.test(converted);
 
-    if (isInsert && !hasReturning) {
+    if (isInsert && !isMembersInsert && !hasReturning) {
         converted += ' RETURNING id';
     }
 
@@ -637,7 +638,7 @@ async function loginMember({ employee_id, name, department }) {
     }
 
     await run(
-        `INSERT INTO members (employee_id, name, department) VALUES (?, ?, ?)`,
+        `INSERT INTO members (employee_id, name, department) VALUES (?, ?, ?) RETURNING employee_id`,
         [cleanEmpId, cleanName, cleanDept]
     );
     return get(`SELECT * FROM members WHERE employee_id = ?`, [cleanEmpId]);
