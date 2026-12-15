@@ -8,10 +8,10 @@
   --text-muted: #475569;
   --text-light: #64748b;
 
-  --primary: #059669;
-  --primary-hover: #047857;
-  --primary-soft: #ecfdf5;
-  --primary-border: #a7f3d0;
+  --primary: #ea580c;
+  --primary-hover: #c2410c;
+  --primary-soft: #fff7ed;
+  --primary-border: #fed7aa;
 
   --accent: #2563eb;
   --accent-soft: #eff6ff;
@@ -58,8 +58,8 @@ button, input, select, textarea {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: radial-gradient(circle at top right, rgba(16, 185, 129, 0.22), transparent 45%),
-              linear-gradient(145deg, #0f172a 0%, #1e293b 55%, #064e3b 100%);
+  background: radial-gradient(circle at top right, rgba(249, 115, 22, 0.22), transparent 45%),
+              linear-gradient(145deg, #0f172a 0%, #1e293b 55%, #7c2d12 100%);
 }
 
 .login-card {
@@ -167,7 +167,7 @@ button, input, select, textarea {
   border-radius: 12px;
   padding: 11px 16px;
   font-size: 0.88rem;
-  color: #065f46;
+  color: #9a3412;
 }
 
 .auth-voter-banner strong {
@@ -206,7 +206,7 @@ button, input, select, textarea {
 .brand-logo {
   width: 40px;
   height: 40px;
-  color: #34d399;
+  color: #fb923c;
   display: grid;
   place-items: center;
 }
@@ -228,8 +228,8 @@ button, input, select, textarea {
 .brand-sub {
   font-size: 0.72rem;
   font-weight: 600;
-  background: rgba(52, 211, 153, 0.16);
-  color: #6ee7b7;
+  background: rgba(251, 146, 60, 0.16);
+  color: #fdba74;
   padding: 2px 8px;
   border-radius: 999px;
 }
@@ -270,7 +270,7 @@ button, input, select, textarea {
 .nav-tab.active {
   background: var(--primary);
   color: #ffffff;
-  box-shadow: 0 2px 10px rgba(5, 150, 105, 0.4);
+  box-shadow: 0 2px 10px rgba(234, 88, 12, 0.4);
 }
 
 .topbar-actions {
@@ -283,9 +283,9 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   gap: 7px;
-  background: rgba(16, 185, 129, 0.14);
-  border: 1px solid rgba(52, 211, 153, 0.3);
-  color: #a7f3d0;
+  background: rgba(249, 115, 22, 0.14);
+  border: 1px solid rgba(251, 146, 60, 0.3);
+  color: #fed7aa;
   padding: 6px 12px;
   border-radius: 999px;
   font-size: 0.78rem;
@@ -295,7 +295,7 @@ button, input, select, textarea {
 
 .live-badge.pulse {
   transform: scale(1.04);
-  background: rgba(16, 185, 129, 0.3);
+  background: rgba(249, 115, 22, 0.3);
 }
 
 .live-badge.offline {
@@ -308,8 +308,8 @@ button, input, select, textarea {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7);
+  background: #fb923c;
+  box-shadow: 0 0 0 0 rgba(251, 146, 60, 0.7);
   animation: livePulse 2s infinite;
 }
 
@@ -325,9 +325,9 @@ button, input, select, textarea {
 }
 
 @keyframes livePulse {
-  0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.65); }
-  70% { box-shadow: 0 0 0 7px rgba(52, 211, 153, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(251, 146, 60, 0.65); }
+  70% { box-shadow: 0 0 0 7px rgba(251, 146, 60, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(251, 146, 60, 0); }
 }
 
 .profile-chip {
@@ -352,7 +352,7 @@ button, input, select, textarea {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #34d399, #0284c7);
+  background: linear-gradient(135deg, #fb923c, #ea580c);
   color: #ffffff;
   font-weight: 800;
   font-size: 0.85rem;
@@ -649,7 +649,7 @@ button, input, select, textarea {
   align-items: center;
   gap: 5px;
   background: #f0fdf4;
-  border: 1px solid #bbf7d0;
+  border: 1px solid #fed7aa;
   color: #166534;
   padding: 4px 10px;
   border-radius: 8px;
@@ -659,7 +659,7 @@ button, input, select, textarea {
 }
 
 .venue-link-btn:hover {
-  background: #dcfce7;
+  background: #ffedd5;
 }
 
 .schedule-head-actions {
@@ -712,7 +712,7 @@ button, input, select, textarea {
 .vote-name-inputs input:focus {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.14);
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.14);
 }
 
 .vote-name-inputs input.input-error {
@@ -862,7 +862,7 @@ button, input, select, textarea {
 
 .option-row.is-leading {
   background: #f6fef9;
-  border-color: #86efac;
+  border-color: #fdba74;
 }
 
 .option-row.is-confirmed {
@@ -928,8 +928,8 @@ button, input, select, textarea {
 .leading-tag {
   font-size: 0.74rem;
   font-weight: 700;
-  color: #15803d;
-  background: #dcfce7;
+  color: #c2410c;
+  background: #ffedd5;
   padding: 2px 8px;
   border-radius: 999px;
 }
@@ -1028,7 +1028,7 @@ button, input, select, textarea {
   transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.bar-att { background: #10b981; }
+.bar-att { background: #f97316; }
 .bar-may { background: #f59e0b; }
 .bar-abs { background: #94a3b8; }
 
@@ -1056,13 +1056,13 @@ button, input, select, textarea {
   font-size: 0.78rem;
 }
 
-.voter-chip.attending { border-left: 3px solid #10b981; }
+.voter-chip.attending { border-left: 3px solid #f97316; }
 .voter-chip.maybe { border-left: 3px solid #f59e0b; }
 .voter-chip.absent { border-left: 3px solid #94a3b8; opacity: 0.8; }
 
 .voter-chip.is-me {
-  background: #ecfdf5;
-  border-color: #6ee7b7;
+  background: #fff7ed;
+  border-color: #fdba74;
 }
 
 .voter-dept {
@@ -1122,7 +1122,7 @@ button, input, select, textarea {
 
 .venue-mini-card.active {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.14);
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.14);
 }
 
 .venue-mini-thumb {
@@ -1383,7 +1383,7 @@ button, input, select, textarea {
 
 .facility-tag {
   background: var(--primary-soft);
-  color: #065f46;
+  color: #9a3412;
   border: 1px solid var(--primary-border);
   padding: 4px 10px;
   border-radius: 999px;
@@ -1551,7 +1551,7 @@ button, input, select, textarea {
 .form-group textarea:focus {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.14);
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.14);
 }
 
 .form-row {
@@ -1732,11 +1732,11 @@ button, input, select, textarea {
 }
 
 .calendar-day-btn.drag-selecting {
-  background: rgba(5, 150, 105, 0.22);
+  background: rgba(234, 88, 12, 0.22);
   border-color: var(--primary);
   color: var(--primary);
   transform: scale(1.04);
-  box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.18);
+  box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.18);
 }
 
 .calendar-day-btn.added.drag-selecting {
@@ -1959,7 +1959,7 @@ button, input, select, textarea {
 
 .ranking-search-field:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.15);
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.15);
 }
 
 .search-input-wrap {
@@ -2030,7 +2030,7 @@ button, input, select, textarea {
 }
 
 .ranking-table tbody tr.is-current-user {
-  background: #ecfdf5;
+  background: #fff7ed;
 }
 
 .rank-badge {
@@ -2218,7 +2218,7 @@ button, input, select, textarea {
 .item-type-pill.active {
   border-color: var(--primary);
   background: var(--primary-soft);
-  box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.2);
+  box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.2);
 }
 
 .item-pill-icon {
@@ -2351,9 +2351,9 @@ button, input, select, textarea {
 }
 
 .order-badge-gear {
-  background: #dcfce7;
-  color: #15803d;
-  border: 1px solid #bbf7d0;
+  background: #ffedd5;
+  color: #c2410c;
+  border: 1px solid #fed7aa;
 }
 
 .order-size-badge {
@@ -2418,13 +2418,13 @@ button, input, select, textarea {
 }
 
 .preview-badge {
-  background: rgba(16, 185, 129, 0.12);
+  background: rgba(249, 115, 22, 0.12);
   color: var(--primary);
   font-size: 0.72rem;
   font-weight: 700;
   padding: 2px 7px;
   border-radius: 9999px;
-  border: 1px solid rgba(16, 185, 129, 0.25);
+  border: 1px solid rgba(249, 115, 22, 0.25);
 }
 
 .uniform-zoom-btn {
@@ -2552,7 +2552,7 @@ button, input, select, textarea {
   background: var(--primary);
   color: #ffffff;
   font-weight: 700;
-  box-shadow: 0 1px 3px rgba(5, 150, 105, 0.3);
+  box-shadow: 0 1px 3px rgba(234, 88, 12, 0.3);
 }
 
 .uniform-view-panel {
