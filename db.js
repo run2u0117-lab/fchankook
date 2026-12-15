@@ -226,6 +226,78 @@ async function _doInitDatabase() {
     if (venueCount === 0) {
         await seedInitialData();
     }
+
+    // 추가 등록 요청된 기본 활동 장소 보장 (이미 존재하면 건너뜀)
+    await ensureAdditionalVenues();
+}
+
+async function ensureAdditionalVenues() {
+    const additionalVenues = [
+        {
+            name: '스토피아 아카데미 판교 본점',
+            category: '실내 풋살장',
+            address: '경기도 성남시 수정구 동판교로 308',
+            detail_address: '1층 스토피아 아카데미 판교 본점 (실내·실외 풋살장)',
+            summary: '판교 인근 접근성 우수! 실내 전용 구장과 실외 구장을 모두 갖춘 프리미엄 스포츠 아카데미',
+            description: '정규 규격의 실외 구장과 우천·한파 걱정 없는 실내 풋살장을 함께 운영하는 프리미엄 스포츠 아카데미입니다. 쾌적한 잔디와 깔끔한 부대시설로 평일 야간 및 주말 대관 매치에 최적화되어 있습니다.',
+            transit_info: '신분당선·경강선 판교역에서 버스 환승 또는 차량 약 10분 (경기도 성남시 수정구 동판교로 308)',
+            parking_info: '건물 주차장 이용 가능 (구장 내부 비치 태블릿에서 차량번호 직접 등록 시 무료 주차 적용)',
+            facilities: ['실내·실외 풋살장', '태블릿 무료주차', '냉난방 완비', '대기/휴게 공간', '화장실', 'LED 야간조명'],
+            notice: '방문 시 구장 내부 태블릿에서 주차 등록을 꼭 진행해 주세요. 인조잔디 보호를 위해 TF(풋살화) 또는 운동화 착용을 권장합니다.',
+            contact: '스토피아 아카데미 판교 본점 031-754-9477',
+            photos: [
+                ['/assets/venue-indoor-field.svg', '스토피아 아카데미 판교 본점 실내·실외 풋살장 전경', 1, 1],
+                ['/assets/venue-parking.svg', '건물 주차장 및 구장 내 태블릿 주차 등록 안내', 0, 2]
+            ]
+        },
+        {
+            name: '경기대케이풋살파크 수원광교점',
+            category: '야외 풋살장',
+            address: '경기도 수원시 영통구 광교산로 154-42',
+            detail_address: '경기대학교 수원캠퍼스 내 경기대케이풋살파크',
+            summary: '경기대학교 수원캠퍼스 내에 위치한 탁 트인 야외 인조잔디 풋살장',
+            description: '수원 광교 경기대학교 캠퍼스 안에 자리해 개방감이 뛰어나고 쾌적한 야외 풋살장입니다. 야간 조명과 인조잔디 컨디션이 우수하여 평일 야간 및 주말 정기 매치에 적합합니다.',
+            transit_info: '신분당선 광교(경기대)역 1번 출구 도보 약 10~15분 / 경기대학교 수원캠퍼스 정문 진입',
+            parking_info: '경기대학교 수원캠퍼스 교내 주차장 이용 가능 (대학 캠퍼스 주차 규정 및 요금 적용, 방문 전 대관 안내 확인)',
+            facilities: ['야외 인조잔디', 'LED 야간조명', '캠퍼스 주차장', '화장실', '휴게 공간', '광교역 인근'],
+            notice: '금속 스터드(SG/FG) 착용 금지 — 풋살화(TF) 또는 운동화만 착용 가능합니다. 캠퍼스 내 서행 운전 및 주차 규정을 준수해 주세요.',
+            contact: '구장 대관/이용 문의 (아이엠그라운드 · 플랩풋볼 예약 안내 참고)',
+            photos: [
+                ['/assets/venue-pangyo-field.svg', '경기대케이풋살파크 수원광교점 야외 인조잔디 전경', 1, 1],
+                ['/assets/venue-parking.svg', '경기대학교 수원캠퍼스 교내 주차 안내', 0, 2]
+            ]
+        }
+    ];
+
+    for (const v of additionalVenues) {
+        const existing = await get('SELECT id FROM venues WHERE name = ?', [v.name]);
+        if (existing) continue;
+
+        const inserted = await run(
+            `INSERT INTO venues (name, category, address, detail_address, summary, description, transit_info, parking_info, facilities, notice, contact)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+                v.name,
+                v.category,
+                v.address,
+                v.detail_address,
+                v.summary,
+                v.description,
+                v.transit_info,
+                v.parking_info,
+                JSON.stringify(v.facilities),
+                v.notice,
+                v.contact
+            ]
+        );
+
+        for (const p of v.photos) {
+            await run(
+                `INSERT INTO venue_photos (venue_id, image_url, caption, is_cover, sort_order) VALUES (?, ?, ?, ?, ?)`,
+                [inserted.lastID, p[0], p[1], p[2], p[3]]
+            );
+        }
+    }
 }
 
 async function seedInitialData() {
