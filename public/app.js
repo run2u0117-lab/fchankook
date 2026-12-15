@@ -1244,7 +1244,7 @@ function renderVenuesSection() {
 
           ${venue.contact ? `
             <div class="info-block">
-              <h4>📞 담당자 / 시설 문의</h4>
+              <h4>📞 문의처</h4>
               <p>${escapeHtml(venue.contact)}</p>
             </div>
           ` : ''}
