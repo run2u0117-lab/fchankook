@@ -27,25 +27,45 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '2mb' }));
 
-// 서버리스 요청 시 DB 초기화 자동 보장 미들웨어
+// 서버리스 요청 시 API 호출에 대해서만 DB 초기화 자동 보장 미들웨어
 let dbInitialized = false;
-app.use(async (req, res, next) => {
+app.use('/api', async (req, res, next) => {
     if (!dbInitialized) {
         try {
             await db.initDatabase();
             dbInitialized = true;
         } catch (err) {
             console.error('[FATAL] 데이터베이스 초기화 실패:', err);
-            if (req.path.startsWith('/api/')) {
-                return res.status(503).json({
-                    error: '데이터베이스 연결 실패. Vercel 환경 변수(DATABASE_URL) 설정을 확인해 주세요.',
-                    details: err.message
-                });
-            }
+            return res.status(503).json({
+                error: '데이터베이스 연결 실패. Vercel 환경 변수(DATABASE_URL) 설정을 확인해 주세요.',
+                details: err.message
+            });
         }
     }
     next();
 });
+
+// 카카오톡/문자 등 모바일 공유 시 절대 URL 기반 OG 썸네일 태그 주입
+const indexHtmlPath = path.join(__dirname, 'public', 'index.html');
+function sendIndexWithAbsoluteOg(req, res) {
+    try {
+        const rawProto = (req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+        const host = (req.headers['x-forwarded-host'] || req.get('host') || '').split(',')[0].trim();
+        let html = fs.readFileSync(indexHtmlPath, 'utf8');
+        if (host) {
+            const origin = `${rawProto}://${host}`;
+            html = html
+                .replace(/content="\/og-thumbnail\.jpg"/g, `content="${origin}/og-thumbnail.jpg"`)
+                .replace(/property="og:url" content="\/"/g, `property="og:url" content="${origin}/"`);
+        }
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.send(html);
+    } catch (err) {
+        res.sendFile(indexHtmlPath);
+    }
+}
+
+app.get(['/', '/index.html'], sendIndexWithAbsoluteOg);
 
 // 정적 파일 서빙
 app.use('/uploads', express.static(uploadDir));
@@ -761,9 +781,7 @@ app.use((err, _req, res, _next) => {
 });
 
 // SPA 폴백 라우트
-app.get('*', (_req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
+app.get('*', sendIndexWithAbsoluteOg);
 
 // Vercel 서버리스 모듈 내보내기 및 로컬 단독 실행 분기
 if (!process.env.VERCEL) {
