@@ -666,6 +666,28 @@ function getScheduleViewMode(schedule) {
   return 'vote';
 }
 
+function getSortedScheduleOptions(schedule) {
+  const options = Array.isArray(schedule.options) ? [...schedule.options] : [];
+  if (schedule.status === 'confirmed') {
+    return options.sort((a, b) => {
+      const aConf = schedule.confirmed_option_id === a.id ? 1 : 0;
+      const bConf = schedule.confirmed_option_id === b.id ? 1 : 0;
+      if (bConf !== aConf) return bConf - aConf;
+      return `${a.event_date} ${a.start_time}`.localeCompare(`${b.event_date} ${b.start_time}`);
+    });
+  }
+  return options.sort((a, b) => {
+    const aVotes = (a.counts && typeof a.counts.attending === 'number')
+      ? a.counts.attending
+      : (a.votes || []).filter((v) => v.status === 'attending').length;
+    const bVotes = (b.counts && typeof b.counts.attending === 'number')
+      ? b.counts.attending
+      : (b.votes || []).filter((v) => v.status === 'attending').length;
+    if (bVotes !== aVotes) return bVotes - aVotes;
+    return `${a.event_date} ${a.start_time}`.localeCompare(`${b.event_date} ${b.start_time}`);
+  });
+}
+
 function hasMemberVotedOnSchedule(schedule) {
   return (schedule.options || []).some((opt) =>
     (opt.votes || []).some((v) => v.status === 'attending' && isMyVoteRecord(v))
@@ -773,9 +795,10 @@ function renderChecklistVoteBody(schedule) {
         <span class="voter-dept" id="checkedCountLabel-${schedule.id}">${checkedSet.size}개 선택됨</span>
       </div>
       <div class="checklist-options">
-        ${schedule.options.map((opt) => {
+        ${getSortedScheduleOptions(schedule).map((opt) => {
           const isChecked = checkedSet.has(opt.id);
           const dateParts = parseDateParts(opt.event_date);
+          const attCount = (opt.counts && typeof opt.counts.attending === 'number') ? opt.counts.attending : 0;
           return `
             <label class="check-option-card ${isChecked ? 'checked' : ''}" data-check-card="${schedule.id}:${opt.id}">
               <div class="check-option-left">
@@ -789,7 +812,7 @@ function renderChecklistVoteBody(schedule) {
                     <span>${escapeHtml(opt.start_time)} ~ ${escapeHtml(opt.end_time)}</span>
                     ${opt.label ? `<span class="option-label-chip">${escapeHtml(opt.label)}</span>` : ''}
                   </div>
-                  <div class="voter-dept">${escapeHtml(opt.event_date)}</div>
+                  <div class="voter-dept">${escapeHtml(opt.event_date)}${attCount > 0 ? ` · 현재 ${attCount}명 투표` : ''}</div>
                 </div>
               </div>
               <div class="check-option-right">
@@ -822,7 +845,8 @@ function renderChecklistVoteBody(schedule) {
 }
 
 function renderLiveResultBody(schedule) {
-  const maxAttending = Math.max(0, ...schedule.options.map((o) => o.counts.attending));
+  const sortedOptions = getSortedScheduleOptions(schedule);
+  const maxAttending = Math.max(0, ...sortedOptions.map((o) => o.counts.attending));
   const totalParticipants = schedule.participant_count || 0;
   const alreadyVoted = hasMemberVotedOnSchedule(schedule);
 
@@ -830,7 +854,7 @@ function renderLiveResultBody(schedule) {
     <div class="result-mode-bar">
       <div class="live-result-meta">
         <span class="live-result-pill">● 실시간 결과 현황</span>
-        <span>총 <strong>${totalParticipants}명</strong> 투표 완료 · 실시간 자동 반영</span>
+        <span>총 <strong>${totalParticipants}명</strong> 투표 완료 · ${schedule.status === 'confirmed' ? '확정 일정 상단 표시' : '최다 득표순 자동 정렬'}</span>
       </div>
       ${schedule.status === 'open' ? `
         <div class="result-mode-actions">
@@ -841,7 +865,7 @@ function renderLiveResultBody(schedule) {
       ` : ''}
     </div>
 
-    ${schedule.options.map((opt) => renderOptionResultRow(schedule, opt, maxAttending, totalParticipants)).join('')}
+    ${sortedOptions.map((opt) => renderOptionResultRow(schedule, opt, maxAttending, totalParticipants)).join('')}
   `;
 }
 
@@ -1892,7 +1916,7 @@ function openConfirmModal(scheduleId) {
   body.innerHTML = `
     <p class="help-text"><strong>${escapeHtml(schedule.title)}</strong>의 최종 확정 일시를 선택해 주세요.</p>
     <div style="display:flex;flex-direction:column;gap:8px;">
-      ${schedule.options.map((opt) => `
+      ${getSortedScheduleOptions(schedule).map((opt) => `
         <button type="button" class="btn btn-outline" style="justify-content:space-between;" data-pick-confirm="${opt.id}">
           <span>${escapeHtml(formatShortDate(opt.event_date))} ${escapeHtml(opt.start_time)}~${escapeHtml(opt.end_time)}</span>
           <strong style="color:var(--primary);">참석 ${opt.counts.attending}명</strong>
