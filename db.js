@@ -277,6 +277,23 @@ async function ensureAdditionalVenues() {
                 ['/assets/venue-pangyo-field.svg', '경기대케이풋살파크 수원광교점 야외 인조잔디 전경', 1, 1],
                 ['/assets/venue-parking.svg', '경기대학교 수원캠퍼스 교내 주차 안내', 0, 2]
             ]
+        },
+        {
+            name: '메타시티 아레나 풋볼파크',
+            category: '실내 풋살장',
+            address: '경기도 성남시 분당구 정자로 105',
+            detail_address: '지하 1층 메타시티 아레나 풋볼파크',
+            summary: '분당 정자동에 위치한 우천·한파 걱정 없이 쾌적하게 이용 가능한 실내 풋살장',
+            description: '성남시 분당구 정자로 105 지하 1층에 위치한 실내 전용 풋살장입니다. 날씨나 계절에 관계없이 안정적으로 경기 및 트레이닝을 진행할 수 있습니다.',
+            transit_info: '수인분당선·신분당선 정자역 인근 (경기도 성남시 분당구 정자로 105)',
+            parking_info: '건물 내 주차장 이용 가능 (방문 시 현장 주차 등록 및 이용 안내 확인)',
+            facilities: ['실내 풋살장', '우천시 정상진행', '인조잔디', '건물 주차장', '화장실', '정자역 인근'],
+            notice: '실내 구장 보호를 위해 TF(풋살화) 또는 깨끗한 밑창의 운동화를 착용해 주세요. (금속 스터드 착용 금지)',
+            contact: '',
+            photos: [
+                ['/assets/venue-indoor-field.svg', '메타시티 아레나 풋볼파크 실내 구장 전경', 1, 1],
+                ['/assets/venue-parking.svg', '건물 지하 주차장 이용 안내', 0, 2]
+            ]
         }
     ];
 
