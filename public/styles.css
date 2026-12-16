@@ -2585,6 +2585,368 @@ button, input, select, textarea {
 }
 
 
+/* ===== 월간 확정 일정 캘린더 대시보드 ===== */
+.monthly-cal-dashboard {
+  margin-bottom: 22px;
+}
+
+.mcal-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.mcal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  background: linear-gradient(135deg, #fff7ed 0%, #ffffff 65%);
+  border-bottom: 1px solid var(--primary-border);
+}
+
+.mcal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mcal-icon {
+  font-size: 1.55rem;
+  line-height: 1;
+}
+
+.mcal-title {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.mcal-sub {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.mcal-month-badge {
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.mcal-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mcal-month-label {
+  min-width: 96px;
+  text-align: center;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.mcal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--border);
+}
+
+.mcal-weekdays span {
+  text-align: center;
+  padding: 8px 4px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.mcal-weekdays span.sun { color: var(--danger); }
+.mcal-weekdays span.sat { color: var(--accent); }
+
+.mcal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: var(--border);
+  gap: 1px;
+}
+
+.mcal-cell {
+  background: var(--surface);
+  min-height: 92px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: background 0.14s ease;
+}
+
+.mcal-cell.mcal-empty {
+  background: #f8fafc;
+}
+
+.mcal-cell.has-confirmed {
+  background: #fff7ed;
+  cursor: pointer;
+}
+
+.mcal-cell.has-confirmed:hover {
+  background: #ffedd5;
+}
+
+.mcal-cell.is-selected {
+  background: #ffedd5;
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+.mcal-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.mcal-day-num {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mcal-cell.sun .mcal-day-num { color: var(--danger); }
+.mcal-cell.sat .mcal-day-num { color: var(--accent); }
+
+.mcal-cell.is-today .mcal-day-num {
+  background: var(--navy);
+  color: #ffffff;
+}
+
+.mcal-mobile-badge {
+  display: none;
+}
+
+.mcal-events-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mcal-event-pill {
+  background: var(--primary);
+  color: #ffffff;
+  border-radius: 7px;
+  padding: 4px 6px;
+  font-size: 0.72rem;
+  line-height: 1.28;
+  box-shadow: 0 1px 3px rgba(234, 88, 12, 0.25);
+}
+
+.mcal-event-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-weight: 700;
+}
+
+.mcal-event-time {
+  opacity: 0.95;
+}
+
+.mcal-event-count {
+  background: rgba(255, 255, 255, 0.2);
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+.mcal-event-title {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+.mcal-event-members {
+  font-size: 0.68rem;
+  opacity: 0.92;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mcal-summary-section {
+  padding: 14px 18px 16px;
+  background: var(--surface-alt);
+  border-top: 1px solid var(--border);
+}
+
+.mcal-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 0.88rem;
+}
+
+.mcal-empty-note {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  padding: 8px 4px;
+}
+
+.mcal-summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mcal-summary-item {
+  background: var(--surface);
+  border: 1px solid var(--primary-border);
+  border-left: 4px solid var(--primary);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+
+.mcal-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+}
+
+.mcal-summary-date {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+}
+
+.mcal-summary-date-badge {
+  background: var(--primary);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+.mcal-summary-title {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.mcal-summary-venue {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.mcal-summary-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mcal-att-total {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.mcal-summary-members {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mcal-members-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.mcal-member-chip {
+  display: inline-flex;
+  align-items: center;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  color: #9a3412;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+@media (max-width: 680px) {
+  .mcal-header {
+    padding: 12px 14px;
+  }
+
+  .mcal-nav {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .mcal-cell {
+    min-height: 56px;
+    padding: 4px 3px;
+  }
+
+  .mcal-day-head {
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .mcal-events-wrap {
+    display: none;
+  }
+
+  .mcal-mobile-badge {
+    display: inline-block;
+    background: var(--primary);
+    color: #ffffff;
+    font-size: 0.64rem;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .mcal-summary-section {
+    padding: 12px 12px 14px;
+  }
+
+  .mcal-summary-item {
+    padding: 10px 12px;
+  }
+}
+
 /* ==========================================================================
    📱 모바일 & 터치 반응형 최적화 (Mobile Responsive & Touch UX)
    ========================================================================== */

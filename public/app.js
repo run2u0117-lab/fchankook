@@ -21,6 +21,11 @@
     month: new Date().getMonth(),
     defaultStart: '18:00',
     defaultEnd: '20:00'
+  },
+  dashboardCalendar: {
+    year: new Date().getFullYear(),
+    month: new Date().getMonth(),
+    selectedDate: null
   }
 };
 
@@ -279,6 +284,7 @@ function renderAll() {
 
 // ===== 일정 투표 & 실시간 현황 렌더링 =====
 function renderSchedulesSection() {
+  renderMonthlyCalendarDashboard();
   renderStatsGrid();
 
   const listEl = document.getElementById('schedulesList');
@@ -405,6 +411,228 @@ function getParticipationStats() {
     totalParticipations,
     rankings: list
   };
+}
+
+function renderMonthlyCalendarDashboard() {
+  const container = document.getElementById('monthlyCalendarDashboard');
+  if (!container) return;
+
+  const { year, month, selectedDate } = state.dashboardCalendar;
+  const today = new Date();
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+  // 모든 투표(진행 중 포함)에서 확정된 일정 옵션 수집
+  const eventsByDate = new Map();
+  const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}-`;
+  const monthEvents = [];
+
+  for (const sched of state.schedules) {
+    const confirmedIds = getConfirmedOptionIds(sched);
+    if (confirmedIds.length === 0) continue;
+
+    for (const opt of sched.options || []) {
+      if (!confirmedIds.includes(opt.id)) continue;
+      const attendingVotes = (opt.votes || []).filter((v) => v.status === 'attending');
+      const item = {
+        scheduleId: sched.id,
+        title: sched.title,
+        status: sched.status,
+        venueName: sched.venue_name || '',
+        dateStr: opt.event_date,
+        startTime: opt.start_time,
+        endTime: opt.end_time,
+        label: opt.label || '',
+        attendingCount: attendingVotes.length,
+        attendingNames: attendingVotes.map((v) => v.member_name)
+      };
+
+      if (!eventsByDate.has(opt.event_date)) {
+        eventsByDate.set(opt.event_date, []);
+      }
+      eventsByDate.get(opt.event_date).push(item);
+
+      if (opt.event_date && opt.event_date.startsWith(monthPrefix)) {
+        monthEvents.push(item);
+      }
+    }
+  }
+
+  monthEvents.sort((a, b) => `${a.dateStr} ${a.startTime}`.localeCompare(`${b.dateStr} ${b.startTime}`));
+
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  let cellsHtml = '';
+  for (let i = 0; i < firstDay; i++) {
+    cellsHtml += '<div class="mcal-cell mcal-empty"></div>';
+  }
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const dow = new Date(year, month, day).getDay();
+    const dowClass = dow === 0 ? 'sun' : dow === 6 ? 'sat' : '';
+    const isToday = dateStr === todayStr;
+    const dayEvents = eventsByDate.get(dateStr) || [];
+    const hasConfirmed = dayEvents.length > 0;
+    const isSelected = selectedDate === dateStr;
+    const totalAttOnDay = dayEvents.reduce((sum, ev) => sum + ev.attendingCount, 0);
+
+    const pillsHtml = dayEvents
+      .map((ev) => {
+        const previewNames =
+          ev.attendingNames.length > 0
+            ? ev.attendingNames.length <= 2
+              ? ev.attendingNames.join(', ')
+              : `${ev.attendingNames.slice(0, 2).join(', ')} 외 ${ev.attendingNames.length - 2}`
+            : '참여 대기';
+        return `
+          <div class="mcal-event-pill" title="${escapeHtml(ev.title)} (${escapeHtml(ev.startTime)}~${escapeHtml(ev.endTime)}) · 참여 ${ev.attendingCount}명">
+            <div class="mcal-event-top">
+              <span class="mcal-event-time">${escapeHtml(ev.startTime)}</span>
+              <span class="mcal-event-count">👥 ${ev.attendingCount}명</span>
+            </div>
+            <div class="mcal-event-title">${escapeHtml(ev.title)}</div>
+            <div class="mcal-event-members">${escapeHtml(previewNames)}</div>
+          </div>
+        `;
+      })
+      .join('');
+
+    cellsHtml += `
+      <div class="mcal-cell ${dowClass} ${isToday ? 'is-today' : ''} ${hasConfirmed ? 'has-confirmed' : ''} ${isSelected ? 'is-selected' : ''}"
+           ${hasConfirmed ? `data-mcal-date="${dateStr}" role="button" tabindex="0"` : ''}>
+        <div class="mcal-day-head">
+          <span class="mcal-day-num">${day}</span>
+          ${hasConfirmed ? `<span class="mcal-mobile-badge">✓ ${totalAttOnDay}명</span>` : ''}
+        </div>
+        ${hasConfirmed ? `<div class="mcal-events-wrap">${pillsHtml}</div>` : ''}
+      </div>
+    `;
+  }
+
+  const activeList = selectedDate
+    ? monthEvents.filter((ev) => ev.dateStr === selectedDate)
+    : monthEvents;
+
+  const summaryListHtml =
+    activeList.length === 0
+      ? `<div class="mcal-empty-note">${year}년 ${month + 1}월에 확정된 일정이 없습니다. 투표 카드의 <strong>[일정 확정]</strong> 버튼으로 일정을 확정하면 달력에 표시됩니다.</div>`
+      : `
+        <div class="mcal-summary-list">
+          ${activeList
+            .map((ev) => {
+              const parts = parseDateParts(ev.dateStr);
+              const memberChips =
+                ev.attendingNames.length > 0
+                  ? ev.attendingNames.map((n) => `<span class="mcal-member-chip">${escapeHtml(n)}</span>`).join('')
+                  : '<span class="voter-dept">아직 참석 투표한 인원이 없습니다.</span>';
+              return `
+                <div class="mcal-summary-item">
+                  <div class="mcal-summary-head">
+                    <div class="mcal-summary-date">
+                      <span class="mcal-summary-date-badge">${parts.month}/${parts.day}(${parts.weekday})</span>
+                      <strong>${escapeHtml(ev.startTime)} ~ ${escapeHtml(ev.endTime)}</strong>
+                      <span class="mcal-summary-title">${escapeHtml(ev.title)}</span>
+                      ${ev.venueName ? `<span class="mcal-summary-venue">📍 ${escapeHtml(ev.venueName)}</span>` : ''}
+                    </div>
+                    <div class="mcal-summary-right">
+                      <span class="badge ${ev.status === 'open' ? 'badge-open' : 'badge-confirmed'}">${ev.status === 'open' ? '투표중 확정' : '최종 확정'}</span>
+                      <span class="mcal-att-total">참여 ${ev.attendingCount}명</span>
+                    </div>
+                  </div>
+                  <div class="mcal-summary-members">
+                    <span class="mcal-members-label">참여 인원:</span>
+                    ${memberChips}
+                  </div>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      `;
+
+  container.innerHTML = `
+    <div class="mcal-card">
+      <div class="mcal-header">
+        <div class="mcal-title-wrap">
+          <span class="mcal-icon">📅</span>
+          <div>
+            <h2 class="mcal-title">월간 확정 일정 대시보드</h2>
+            <p class="mcal-sub">투표 진행 중 또는 최종 확정된 일정과 참여 인원을 한눈에 확인하세요.</p>
+          </div>
+          <span class="mcal-month-badge">${month + 1}월 확정 ${monthEvents.length}건</span>
+        </div>
+        <div class="mcal-nav">
+          <button type="button" class="icon-btn" id="mcalPrevBtn" title="이전 달">‹</button>
+          <strong class="mcal-month-label">${year}년 ${month + 1}월</strong>
+          <button type="button" class="icon-btn" id="mcalNextBtn" title="다음 달">›</button>
+          <button type="button" class="btn btn-sm btn-outline" id="mcalTodayBtn">오늘</button>
+        </div>
+      </div>
+
+      <div class="mcal-weekdays">
+        <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span>
+      </div>
+      <div class="mcal-grid">
+        ${cellsHtml}
+      </div>
+
+      <div class="mcal-summary-section">
+        <div class="mcal-summary-bar">
+          <strong>${selectedDate ? `📌 ${formatShortDate(selectedDate)} 확정 일정 및 참여 인원` : `📌 ${year}년 ${month + 1}월 확정 일정 및 참여 인원 (${monthEvents.length}건)`}</strong>
+          ${selectedDate ? '<button type="button" class="btn btn-sm btn-ghost" id="mcalClearDateBtn">이번 달 전체 보기</button>' : ''}
+        </div>
+        ${summaryListHtml}
+      </div>
+    </div>
+  `;
+
+  container.querySelector('#mcalPrevBtn').addEventListener('click', () => {
+    if (state.dashboardCalendar.month === 0) {
+      state.dashboardCalendar.year -= 1;
+      state.dashboardCalendar.month = 11;
+    } else {
+      state.dashboardCalendar.month -= 1;
+    }
+    state.dashboardCalendar.selectedDate = null;
+    renderMonthlyCalendarDashboard();
+  });
+
+  container.querySelector('#mcalNextBtn').addEventListener('click', () => {
+    if (state.dashboardCalendar.month === 11) {
+      state.dashboardCalendar.year += 1;
+      state.dashboardCalendar.month = 0;
+    } else {
+      state.dashboardCalendar.month += 1;
+    }
+    state.dashboardCalendar.selectedDate = null;
+    renderMonthlyCalendarDashboard();
+  });
+
+  container.querySelector('#mcalTodayBtn').addEventListener('click', () => {
+    const now = new Date();
+    state.dashboardCalendar.year = now.getFullYear();
+    state.dashboardCalendar.month = now.getMonth();
+    state.dashboardCalendar.selectedDate = null;
+    renderMonthlyCalendarDashboard();
+  });
+
+  const clearBtn = container.querySelector('#mcalClearDateBtn');
+  if (clearBtn) {
+    clearBtn.addEventListener('click', () => {
+      state.dashboardCalendar.selectedDate = null;
+      renderMonthlyCalendarDashboard();
+    });
+  }
+
+  container.querySelectorAll('[data-mcal-date]').forEach((cell) => {
+    cell.addEventListener('click', () => {
+      const clicked = cell.dataset.mcalDate;
+      state.dashboardCalendar.selectedDate =
+        state.dashboardCalendar.selectedDate === clicked ? null : clicked;
+      renderMonthlyCalendarDashboard();
+    });
+  });
 }
 
 function renderStatsGrid() {
