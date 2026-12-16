@@ -2467,6 +2467,15 @@ function bindOrdersEvents() {
   document.getElementById('uniformImgContainer')?.addEventListener('click', openUniformPreview);
   document.getElementById('uniformSizeImgContainer')?.addEventListener('click', openUniformPreview);
   document.getElementById('openSizeChartLink')?.addEventListener('click', openSizeChartDirect);
+  document.getElementById('copyUniformAccountBtn')?.addEventListener('click', async () => {
+    const accountText = '국민은행 592202-01-794326 김형석';
+    try {
+      await navigator.clipboard.writeText(accountText);
+      showToast('입금 계좌가 복사되었습니다.');
+    } catch (_err) {
+      showToast(accountText);
+    }
+  });
 
   // 2. 사이즈 셀렉트 변경 시 기타 입력창 토글
   const sizeSelect = document.getElementById('orderSizeSelect');

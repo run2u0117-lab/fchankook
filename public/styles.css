@@ -2583,6 +2583,57 @@ button, input, select, textarea {
   transform: scale(1.02);
 }
 
+.uniform-payment-box {
+  margin-top: 2px;
+  padding: 11px 13px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  border-left: 4px solid var(--primary);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.uniform-payment-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #9a3412;
+}
+
+.uniform-payment-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+}
+
+.uniform-payment-label {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.uniform-payment-price {
+  color: var(--primary);
+  font-size: 0.94rem;
+  font-weight: 800;
+}
+
+.uniform-payment-account-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.uniform-payment-account {
+  color: var(--text);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
 
 /* ===== 월간 확정 일정 캘린더 대시보드 ===== */
 .monthly-cal-dashboard {
