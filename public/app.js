@@ -60,10 +60,60 @@ function saveSessionProfile(member) {
   renderProfileChip();
 }
 
+const SAVED_LOGIN_KEY = 'fchankook_saved_login';
+
+function loadSavedLoginInfo() {
+  try {
+    const raw = localStorage.getItem(SAVED_LOGIN_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && (parsed.employee_id || parsed.name)) {
+      return {
+        employee_id: String(parsed.employee_id || '').trim(),
+        name: String(parsed.name || '').trim()
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLoginInfoToDevice(empId, name, shouldRemember) {
+  try {
+    if (shouldRemember) {
+      localStorage.setItem(
+        SAVED_LOGIN_KEY,
+        JSON.stringify({
+          employee_id: String(empId || '').trim(),
+          name: String(name || '').trim()
+        })
+      );
+    } else {
+      localStorage.removeItem(SAVED_LOGIN_KEY);
+    }
+  } catch {
+    // 브라우저 저장소 제한 시 무시
+  }
+}
+
+function applySavedLoginToForm() {
+  const empInput = document.getElementById('loginEmpId');
+  const nameInput = document.getElementById('loginName');
+  const rememberChk = document.getElementById('loginRememberMe');
+  const saved = loadSavedLoginInfo();
+  if (saved) {
+    if (empInput) empInput.value = saved.employee_id;
+    if (nameInput) nameInput.value = saved.name;
+    if (rememberChk) rememberChk.checked = true;
+  }
+}
+
 function showLoginScreen() {
   document.getElementById('loginScreen').classList.remove('hidden');
   document.getElementById('appShell').classList.add('hidden');
   document.getElementById('loginErrorBox').classList.add('hidden');
+  applySavedLoginToForm();
 }
 
 async function enterPortalAfterLogin(member) {
@@ -1794,6 +1844,9 @@ async function handleLoginSubmit(e) {
     errBox.classList.remove('hidden');
     return;
   }
+
+  const rememberChk = document.getElementById('loginRememberMe');
+  saveLoginInfoToDevice(data.member.employee_id, data.member.name, Boolean(rememberChk && rememberChk.checked));
 
   state.cardViewMode = {};
   state.checkedDrafts = {};

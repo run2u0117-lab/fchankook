@@ -49,12 +49,16 @@
       <form id="loginForm" class="login-form">
         <div class="form-group">
           <label for="loginEmpId">사번 <span class="req">*</span></label>
-          <input type="text" id="loginEmpId" required placeholder="예: 20260101" maxlength="30" autocomplete="off" />
+          <input type="text" id="loginEmpId" required placeholder="예: 20260101" maxlength="30" autocomplete="username" />
         </div>
         <div class="form-group">
           <label for="loginName">이름 <span class="req">*</span></label>
-          <input type="text" id="loginName" required placeholder="예: 홍길동" maxlength="30" autocomplete="off" />
+          <input type="text" id="loginName" required placeholder="예: 홍길동" maxlength="30" autocomplete="name" />
         </div>
+        <label class="login-remember-row">
+          <input type="checkbox" id="loginRememberMe" checked />
+          <span>이 기기(스마트폰/PC)에 사번과 이름 저장</span>
+        </label>
         <div id="loginErrorBox" class="form-error-box hidden" role="alert"></div>
         <button type="submit" class="btn btn-primary login-submit-btn">입장하여 투표 참여하기 →</button>
       </form>
