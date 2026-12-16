@@ -2441,7 +2441,7 @@ function bindOrdersEvents() {
         img.src = '/assets/uniform_size_chart.png';
         if (cap) cap.textContent = '📏 FC HANKOOK 공식 유니폼 상의 실측 사이즈표 (단위: cm)';
       } else {
-        img.src = '/assets/uniform_sample.png';
+        img.src = '/assets/uniform_sample.png?v=2';
         if (cap) cap.textContent = '👕 FC HANKOOK 공식 어센틱 유니폼 (마킹: 비고란 기재)';
       }
       modal.classList.remove('hidden');
