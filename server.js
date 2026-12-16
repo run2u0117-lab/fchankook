@@ -241,11 +241,33 @@ app.put('/api/schedules/:id', async (req, res) => {
 app.patch('/api/schedules/:id/status', async (req, res) => {
     try {
         const id = Number(req.params.id);
-        const { status, confirmed_option_id } = req.body;
+        const { status, confirmed_option_id, confirmed_option_ids } = req.body;
         if (!['open', 'confirmed', 'closed'].includes(status)) {
             return res.status(400).json({ error: '유효하지 않은 상태 값입니다.' });
         }
-        await db.updateScheduleStatus(id, status, confirmed_option_id ? Number(confirmed_option_id) : null);
+
+        let ids = [];
+        if (Array.isArray(confirmed_option_ids)) {
+            ids = Array.from(
+                new Set(confirmed_option_ids.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0))
+            );
+        } else if (confirmed_option_id) {
+            const single = Number(confirmed_option_id);
+            if (Number.isInteger(single) && single > 0) ids = [single];
+        }
+
+        if (status === 'confirmed') {
+            if (ids.length === 0) {
+                return res.status(400).json({ error: '확정할 일정을 최소 1개 이상 선택해 주세요.' });
+            }
+            if (ids.length > 3) {
+                return res.status(400).json({ error: '일정 확정은 최대 3개까지 선택할 수 있습니다.' });
+            }
+        } else {
+            ids = [];
+        }
+
+        await db.updateScheduleStatus(id, status, ids);
         const schedules = await db.getAllSchedules();
         broadcastEvent('schedules_updated', { action: 'status_changed', scheduleId: id, status });
         res.json({ schedules });

@@ -132,9 +132,15 @@ async function _doInitDatabase() {
             deadline VARCHAR(100) DEFAULT '',
             status VARCHAR(50) NOT NULL DEFAULT 'open',
             confirmed_option_id INTEGER,
+            confirmed_option_ids TEXT DEFAULT '[]',
             created_by VARCHAR(100) DEFAULT '운영진',
             created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
         );
+    `);
+
+    await pool.query(`
+        ALTER TABLE schedules
+        ADD COLUMN IF NOT EXISTS confirmed_option_ids TEXT DEFAULT '[]';
     `);
 
     await pool.query(`
@@ -641,6 +647,25 @@ async function deleteVenuePhoto(photoId) {
     return photo;
 }
 
+function parseConfirmedOptionIds(scheduleRow) {
+    let ids = [];
+    if (scheduleRow && scheduleRow.confirmed_option_ids) {
+        try {
+            const parsed = JSON.parse(scheduleRow.confirmed_option_ids);
+            if (Array.isArray(parsed)) {
+                ids = parsed.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
+            }
+        } catch (_e) {
+            ids = [];
+        }
+    }
+    if (ids.length === 0 && scheduleRow && scheduleRow.confirmed_option_id) {
+        const single = Number(scheduleRow.confirmed_option_id);
+        if (Number.isInteger(single) && single > 0) ids = [single];
+    }
+    return Array.from(new Set(ids)).slice(0, 3);
+}
+
 async function getAllSchedules() {
     const schedules = await all(`
         SELECT s.*, v.name AS venue_name, v.address AS venue_address, v.category AS venue_category
@@ -682,8 +707,11 @@ async function getAllSchedules() {
                 uniqueMembers.add(v.employee_id || v.member_name);
             }
         }
+        const confirmedIds = parseConfirmedOptionIds(s);
         return {
             ...s,
+            confirmed_option_id: confirmedIds[0] || null,
+            confirmed_option_ids: confirmedIds,
             participant_count: uniqueMembers.size,
             options: sOptions
         };
@@ -800,10 +828,21 @@ async function updateSchedule(id, data) {
     return id;
 }
 
-async function updateScheduleStatus(id, status, confirmedOptionId = null) {
+async function updateScheduleStatus(id, status, confirmedOptionIds = null) {
+    let ids = [];
+    if (status === 'confirmed') {
+        if (Array.isArray(confirmedOptionIds)) {
+            ids = confirmedOptionIds.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
+        } else if (confirmedOptionIds) {
+            const single = Number(confirmedOptionIds);
+            if (Number.isInteger(single) && single > 0) ids = [single];
+        }
+        ids = Array.from(new Set(ids)).slice(0, 3);
+    }
+    const primaryId = ids.length > 0 ? ids[0] : null;
     await run(
-        `UPDATE schedules SET status = ?, confirmed_option_id = ? WHERE id = ?`,
-        [status, confirmedOptionId, id]
+        `UPDATE schedules SET status = ?, confirmed_option_id = ?, confirmed_option_ids = ? WHERE id = ?`,
+        [status, primaryId, JSON.stringify(ids), id]
     );
 }
 
