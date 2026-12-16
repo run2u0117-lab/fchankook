@@ -97,6 +97,20 @@ const upload = multer({
     limits: { fileSize: 8 * 1024 * 1024 }
 });
 
+// 활동 장소 사진 영구 저장용 메모리 업로더 (Vercel 서버리스 /tmp 휘발 방지 → DB Data URL 저장)
+const venuePhotoUpload = multer({
+    storage: multer.memoryStorage(),
+    fileFilter: (_req, file, cb) => {
+        const ext = path.extname(file.originalname || '').toLowerCase();
+        if (ALLOWED_MIME.has(file.mimetype) || (file.mimetype && file.mimetype.startsWith('image/') && ALLOWED_EXT.has(ext))) {
+            cb(null, true);
+        } else {
+            cb(new Error('이미지 파일(JPG, PNG, WEBP, GIF)만 업로드할 수 있습니다.'));
+        }
+    },
+    limits: { fileSize: 8 * 1024 * 1024 }
+});
+
 // ===== SSE 실시간 브로드캐스트 관리 =====
 const sseClients = new Set();
 
@@ -441,7 +455,7 @@ app.delete('/api/venues/:id', async (req, res) => {
     }
 });
 
-app.post('/api/venues/:id/photos', upload.array('photos', 10), async (req, res) => {
+app.post('/api/venues/:id/photos', venuePhotoUpload.array('photos', 10), async (req, res) => {
     try {
         const venueId = Number(req.params.id);
         const venue = await db.getVenueById(venueId);
@@ -458,8 +472,9 @@ app.post('/api/venues/:id/photos', upload.array('photos', 10), async (req, res) 
 
         const added = [];
         for (let i = 0; i < files.length; i++) {
-            const url = `/uploads/${files[i].filename}`;
-            const photo = await db.addVenuePhoto(venueId, url, caption, isCover && i === 0 ? 1 : 0);
+            const mime = ALLOWED_MIME.has(files[i].mimetype) ? files[i].mimetype : 'image/jpeg';
+            const dataUrl = `data:${mime};base64,${files[i].buffer.toString('base64')}`;
+            const photo = await db.addVenuePhoto(venueId, dataUrl, caption, isCover && i === 0 ? 1 : 0);
             added.push(photo);
         }
 

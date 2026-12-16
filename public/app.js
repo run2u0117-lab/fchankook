@@ -1374,28 +1374,92 @@ function bindVenueDetailEvents(venue, activePhoto) {
   });
 }
 
-async function uploadVenuePhotos(venueId, files) {
-  const formData = new FormData();
-  for (const file of files) {
-    formData.append('photos', file);
+async function compressImageFile(file, maxDim = 1200, quality = 0.82) {
+  if (!file || !file.type || !file.type.startsWith('image/') || file.type === 'image/gif') {
+    return file;
   }
-  const caption = document.getElementById('photoCaptionInput')?.value || '';
-  formData.append('caption', caption);
-
-  const res = await fetch(`/api/venues/${venueId}/photos`, {
-    method: 'POST',
-    body: formData
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        if (width >= height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            resolve(file);
+            return;
+          }
+          const baseName = (file.name || 'photo').replace(/\.[^.]+$/, '');
+          resolve(new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' }));
+        },
+        'image/jpeg',
+        quality
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    showToast(err.error || '사진 업로드 실패', true);
-    return;
+}
+
+async function uploadVenuePhotos(venueId, files) {
+  const pickBtn = document.getElementById('pickPhotoBtn');
+  const origBtnText = pickBtn ? pickBtn.textContent : '';
+  if (pickBtn) {
+    pickBtn.disabled = true;
+    pickBtn.textContent = '사진 압축 및 업로드 중...';
   }
-  const data = await res.json();
-  state.venues = data.venues;
-  state.selectedPhotoId = data.added?.[0]?.id || null;
-  renderVenuesSection();
-  showToast(`${files.length}장의 사진이 업로드되었습니다.`);
+
+  try {
+    const formData = new FormData();
+    for (const file of files) {
+      const compressed = await compressImageFile(file, 1200, 0.82);
+      formData.append('photos', compressed);
+    }
+    const caption = document.getElementById('photoCaptionInput')?.value || '';
+    formData.append('caption', caption);
+
+    const res = await fetch(`/api/venues/${venueId}/photos`, {
+      method: 'POST',
+      body: formData
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      showToast(err.error || '사진 업로드 실패', true);
+      return;
+    }
+    const data = await res.json();
+    state.venues = data.venues;
+    state.selectedPhotoId = data.added?.[0]?.id || null;
+    renderVenuesSection();
+    showToast(`${files.length}장의 사진이 영구 저장되었습니다.`);
+  } catch (err) {
+    showToast('사진 업로드 중 오류가 발생했습니다.', true);
+  } finally {
+    if (pickBtn) {
+      pickBtn.disabled = false;
+      pickBtn.textContent = origBtnText || '사진 선택 및 업로드';
+    }
+  }
 }
 
 async function deleteVenue(venueId) {

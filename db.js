@@ -229,6 +229,11 @@ async function _doInitDatabase() {
 
     // 추가 등록 요청된 기본 활동 장소 보장 (이미 존재하면 건너뜀)
     await ensureAdditionalVenues();
+
+    // Vercel 서버리스 환경에서 휘발된 구 /uploads/ 임시 사진 레코드 자동 정리
+    if (process.env.VERCEL) {
+        await pool.query(`DELETE FROM venue_photos WHERE image_url LIKE '/uploads/%'`);
+    }
 }
 
 async function ensureAdditionalVenues() {
