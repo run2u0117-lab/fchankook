@@ -845,17 +845,21 @@ async function updateSchedule(id, data) {
     return id;
 }
 
-async function updateScheduleStatus(id, status, confirmedOptionIds = null) {
-    let ids = [];
-    if (status === 'confirmed') {
-        if (Array.isArray(confirmedOptionIds)) {
-            ids = confirmedOptionIds.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
-        } else if (confirmedOptionIds) {
-            const single = Number(confirmedOptionIds);
-            if (Number.isInteger(single) && single > 0) ids = [single];
-        }
-        ids = Array.from(new Set(ids)).slice(0, 3);
+async function updateScheduleStatus(id, status, confirmedOptionIds = undefined) {
+    if (confirmedOptionIds === undefined) {
+        await run(`UPDATE schedules SET status = ? WHERE id = ?`, [status, id]);
+        return;
     }
+
+    let ids = [];
+    if (Array.isArray(confirmedOptionIds)) {
+        ids = confirmedOptionIds.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
+    } else if (confirmedOptionIds) {
+        const single = Number(confirmedOptionIds);
+        if (Number.isInteger(single) && single > 0) ids = [single];
+    }
+    ids = Array.from(new Set(ids)).slice(0, 3);
+
     const primaryId = ids.length > 0 ? ids[0] : null;
     await run(
         `UPDATE schedules SET status = ?, confirmed_option_id = ?, confirmed_option_ids = ? WHERE id = ?`,

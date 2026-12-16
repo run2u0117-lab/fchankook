@@ -246,25 +246,25 @@ app.patch('/api/schedules/:id/status', async (req, res) => {
             return res.status(400).json({ error: '유효하지 않은 상태 값입니다.' });
         }
 
-        let ids = [];
-        if (Array.isArray(confirmed_option_ids)) {
-            ids = Array.from(
-                new Set(confirmed_option_ids.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0))
-            );
-        } else if (confirmed_option_id) {
-            const single = Number(confirmed_option_id);
-            if (Number.isInteger(single) && single > 0) ids = [single];
-        }
-
-        if (status === 'confirmed') {
-            if (ids.length === 0) {
-                return res.status(400).json({ error: '확정할 일정을 최소 1개 이상 선택해 주세요.' });
+        const hasExplicitIds = confirmed_option_ids !== undefined || confirmed_option_id !== undefined;
+        let ids;
+        if (hasExplicitIds) {
+            ids = [];
+            if (Array.isArray(confirmed_option_ids)) {
+                ids = Array.from(
+                    new Set(confirmed_option_ids.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0))
+                );
+            } else if (confirmed_option_id) {
+                const single = Number(confirmed_option_id);
+                if (Number.isInteger(single) && single > 0) ids = [single];
             }
+
             if (ids.length > 3) {
                 return res.status(400).json({ error: '일정 확정은 최대 3개까지 선택할 수 있습니다.' });
             }
-        } else {
-            ids = [];
+            if (status === 'confirmed' && ids.length === 0) {
+                return res.status(400).json({ error: '확정할 일정을 최소 1개 이상 선택해 주세요.' });
+            }
         }
 
         await db.updateScheduleStatus(id, status, ids);

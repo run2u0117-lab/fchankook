@@ -680,16 +680,14 @@ function getConfirmedOptionIds(schedule) {
 
 function getSortedScheduleOptions(schedule) {
   const options = Array.isArray(schedule.options) ? [...schedule.options] : [];
-  if (schedule.status === 'confirmed') {
-    const confirmedIds = getConfirmedOptionIds(schedule);
-    return options.sort((a, b) => {
-      const aConf = confirmedIds.includes(a.id) ? 1 : 0;
-      const bConf = confirmedIds.includes(b.id) ? 1 : 0;
-      if (bConf !== aConf) return bConf - aConf;
-      return `${a.event_date} ${a.start_time}`.localeCompare(`${b.event_date} ${b.start_time}`);
-    });
-  }
+  const confirmedIds = getConfirmedOptionIds(schedule);
   return options.sort((a, b) => {
+    const aConf = confirmedIds.includes(a.id) ? 1 : 0;
+    const bConf = confirmedIds.includes(b.id) ? 1 : 0;
+    if (bConf !== aConf) return bConf - aConf;
+    if (aConf && bConf) {
+      return `${a.event_date} ${a.start_time}`.localeCompare(`${b.event_date} ${b.start_time}`);
+    }
     const aVotes = (a.counts && typeof a.counts.attending === 'number')
       ? a.counts.attending
       : (a.votes || []).filter((v) => v.status === 'attending').length;
@@ -738,12 +736,17 @@ function getScheduleCommentDraft(schedule) {
 
 function renderScheduleCard(schedule) {
   const mode = getScheduleViewMode(schedule);
+  const confirmedIds = getConfirmedOptionIds(schedule);
   const statusBadge =
     schedule.status === 'open'
-      ? '<span class="badge badge-open">● 투표중</span>'
+      ? `<span class="badge badge-open">● 투표중</span>${
+          confirmedIds.length > 0
+            ? ` <span class="badge badge-confirmed">✓ ${confirmedIds.length}개 일정 확정</span>`
+            : ''
+        }`
       : schedule.status === 'confirmed'
-      ? '<span class="badge badge-confirmed">✓ 일정 확정</span>'
-      : '<span class="badge badge-closed">마감됨</span>';
+      ? `<span class="badge badge-confirmed">✓ 일정 확정 (${confirmedIds.length}개) · 투표 종료</span>`
+      : '<span class="badge badge-closed">투표 종료</span>';
 
   const venueButton = schedule.venue_id
     ? `<button type="button" class="venue-link-btn" data-go-venue="${schedule.venue_id}">
@@ -754,8 +757,10 @@ function renderScheduleCard(schedule) {
   const actionButtons =
     schedule.status === 'open'
       ? `<button type="button" class="btn btn-sm btn-outline" data-edit-schedule="${schedule.id}">투표 수정</button>
-         <button type="button" class="btn btn-sm btn-outline" data-confirm-schedule="${schedule.id}">일정 확정</button>`
-      : `<button type="button" class="btn btn-sm btn-outline" data-reopen-schedule="${schedule.id}">다시 열기</button>`;
+         <button type="button" class="btn btn-sm btn-primary" data-confirm-schedule="${schedule.id}">${confirmedIds.length > 0 ? `확정 관리 (${confirmedIds.length})` : '일정 확정'}</button>
+         <button type="button" class="btn btn-sm btn-outline" data-close-schedule="${schedule.id}">투표 종료</button>`
+      : `<button type="button" class="btn btn-sm btn-outline" data-confirm-schedule="${schedule.id}">확정 관리</button>
+         <button type="button" class="btn btn-sm btn-outline" data-reopen-schedule="${schedule.id}">다시 열기</button>`;
 
   return `
     <article class="schedule-card ${schedule.status}" data-schedule-card="${schedule.id}">
@@ -810,6 +815,7 @@ function renderChecklistVoteBody(schedule) {
       <div class="checklist-options">
         ${getSortedScheduleOptions(schedule).map((opt) => {
           const isChecked = checkedSet.has(opt.id);
+          const isConfirmedOpt = getConfirmedOptionIds(schedule).includes(opt.id);
           const dateParts = parseDateParts(opt.event_date);
           const attCount = (opt.counts && typeof opt.counts.attending === 'number') ? opt.counts.attending : 0;
           return `
@@ -823,6 +829,7 @@ function renderChecklistVoteBody(schedule) {
                 <div>
                   <div class="option-time-title">
                     <span>${escapeHtml(opt.start_time)} ~ ${escapeHtml(opt.end_time)}</span>
+                    ${isConfirmedOpt ? '<span class="badge badge-confirmed" style="font-size:0.7rem;padding:1px 7px;">✓ 확정</span>' : ''}
                     ${opt.label ? `<span class="option-label-chip">${escapeHtml(opt.label)}</span>` : ''}
                   </div>
                   <div class="voter-dept">${escapeHtml(opt.event_date)}${attCount > 0 ? ` · 현재 ${attCount}명 투표` : ''}</div>
@@ -889,7 +896,7 @@ function renderOptionResultRow(schedule, opt, maxAttending, totalParticipants) {
   const attPct = pctBase > 0 ? Math.min(100, Math.round((attCount / pctBase) * 100)) : 0;
 
   const confirmedIds = getConfirmedOptionIds(schedule);
-  const isConfirmed = schedule.status === 'confirmed' && confirmedIds.includes(opt.id);
+  const isConfirmed = confirmedIds.includes(opt.id);
   const isLeading = schedule.status === 'open' && maxAttending > 0 && attCount === maxAttending;
   const iVotedHere = attendingVotes.some((v) => isMyVoteRecord(v));
 
@@ -1025,8 +1032,26 @@ function bindScheduleCardEvents(root) {
     btn.addEventListener('click', () => openConfirmModal(Number(btn.dataset.confirmSchedule)));
   });
 
+  root.querySelectorAll('[data-close-schedule]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sid = Number(btn.dataset.closeSchedule);
+      const schedule = state.schedules.find((s) => s.id === sid);
+      if (!schedule) return;
+      if (!confirm('이 투표를 종료하시겠습니까? 종료 후에는 회원이 새로 투표하거나 수정할 수 없습니다.')) return;
+      const confirmedIds = getConfirmedOptionIds(schedule);
+      if (confirmedIds.length > 0) {
+        changeScheduleStatus(sid, 'confirmed', confirmedIds, '투표가 종료되었습니다. (확정 일정 유지)');
+      } else {
+        changeScheduleStatus(sid, 'closed', [], '투표가 종료되었습니다.');
+      }
+    });
+  });
+
   root.querySelectorAll('[data-reopen-schedule]').forEach((btn) => {
-    btn.addEventListener('click', () => changeScheduleStatus(Number(btn.dataset.reopenSchedule), 'open', null));
+    btn.addEventListener('click', () => {
+      const sid = Number(btn.dataset.reopenSchedule);
+      changeScheduleStatus(sid, 'open', undefined, '투표가 다시 열렸습니다.');
+    });
   });
 
   root.querySelectorAll('[data-delete-schedule]').forEach((btn) => {
@@ -1104,31 +1129,37 @@ async function cancelScheduleVote(scheduleId) {
   }
 }
 
-async function changeScheduleStatus(scheduleId, status, confirmedOptionIds) {
-  const ids = Array.isArray(confirmedOptionIds)
-    ? confirmedOptionIds.map((n) => Number(n)).filter((n) => Number.isInteger(n) && n > 0).slice(0, 3)
-    : confirmedOptionIds
-      ? [Number(confirmedOptionIds)]
-      : [];
+async function changeScheduleStatus(scheduleId, status, confirmedOptionIds, customToast = '') {
+  const payload = { status };
+  let ids = [];
+  if (confirmedOptionIds !== undefined) {
+    ids = Array.isArray(confirmedOptionIds)
+      ? confirmedOptionIds.map((n) => Number(n)).filter((n) => Number.isInteger(n) && n > 0).slice(0, 3)
+      : confirmedOptionIds
+        ? [Number(confirmedOptionIds)]
+        : [];
+    payload.confirmed_option_id = ids[0] || null;
+    payload.confirmed_option_ids = ids;
+  }
 
   const res = await fetch(`/api/schedules/${scheduleId}/status`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      status,
-      confirmed_option_id: ids[0] || null,
-      confirmed_option_ids: ids
-    })
+    body: JSON.stringify(payload)
   });
   if (res.ok) {
     const data = await res.json();
     state.schedules = data.schedules;
     renderSchedulesSection();
     closeModal('confirmModal');
-    if (status === 'confirmed') {
-      showToast(ids.length > 1 ? `${ids.length}개 일정이 최종 확정되었습니다!` : '일정이 최종 확정되었습니다!');
+    if (customToast) {
+      showToast(customToast);
+    } else if (status === 'open' && confirmedOptionIds !== undefined) {
+      showToast(ids.length > 0 ? `${ids.length}개 일정이 확정되었습니다! (투표는 계속 진행 중)` : '일정 확정이 해제되었습니다.');
+    } else if (status === 'confirmed') {
+      showToast(ids.length > 1 ? `${ids.length}개 일정이 확정되고 투표가 종료되었습니다!` : '일정이 확정되고 투표가 종료되었습니다!');
     } else if (status === 'closed') {
-      showToast('투표가 마감되었습니다.');
+      showToast('투표가 종료되었습니다.');
     } else {
       showToast('투표가 다시 열렸습니다.');
     }
@@ -2010,15 +2041,17 @@ function openConfirmModal(scheduleId) {
   if (!schedule) return;
 
   const MAX_CONFIRM = 3;
-  const selectedIds = new Set(getConfirmedOptionIds(schedule).slice(0, MAX_CONFIRM));
+  const initialConfirmed = getConfirmedOptionIds(schedule).slice(0, MAX_CONFIRM);
+  const selectedIds = new Set(initialConfirmed);
   const sortedOpts = getSortedScheduleOptions(schedule);
+  const isOpen = schedule.status === 'open';
 
   const body = document.getElementById('confirmModalBody');
   const renderConfirmBody = () => {
     body.innerHTML = `
       <p class="help-text">
-        <strong>${escapeHtml(schedule.title)}</strong>의 최종 확정 일시를 선택해 주세요.
-        <span style="color:var(--primary);font-weight:700;">(최대 ${MAX_CONFIRM}개까지 선택 가능 · 현재 ${selectedIds.size}/${MAX_CONFIRM}개)</span>
+        <strong>${escapeHtml(schedule.title)}</strong>의 확정 일시를 선택해 주세요.
+        <span style="color:var(--primary);font-weight:700;">(최대 ${MAX_CONFIRM}개 선택 가능 · 현재 ${selectedIds.size}/${MAX_CONFIRM}개)</span>
       </p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
         ${sortedOpts.map((opt) => {
@@ -2032,10 +2065,18 @@ function openConfirmModal(scheduleId) {
         }).join('')}
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;">
-        <button type="button" class="btn btn-primary" style="width:100%;" id="submitConfirmOptionsBtn" ${selectedIds.size === 0 ? 'disabled' : ''}>
-          ✓ 선택한 일정 확정하기 (${selectedIds.size}개)
-        </button>
-        <button type="button" class="btn btn-ghost" style="width:100%;" data-pick-close="1">투표만 마감하기 (확정 일정 없음)</button>
+        ${isOpen ? `
+          <button type="button" class="btn btn-primary" style="width:100%;" id="submitConfirmKeepOpenBtn" ${selectedIds.size === 0 && initialConfirmed.length === 0 ? 'disabled' : ''}>
+            ${selectedIds.size > 0 ? `✓ 일정 확정 저장 (${selectedIds.size}개 · 투표 계속 진행)` : '일정 확정 모두 해제 (투표 계속 진행)'}
+          </button>
+          <button type="button" class="btn btn-outline" style="width:100%;" id="submitConfirmAndCloseBtn" ${selectedIds.size === 0 ? 'disabled' : ''}>
+            ✓ 선택한 일정 확정 후 투표 종료 (${selectedIds.size}개)
+          </button>
+        ` : `
+          <button type="button" class="btn btn-primary" style="width:100%;" id="submitConfirmAndCloseBtn" ${selectedIds.size === 0 ? 'disabled' : ''}>
+            ✓ 확정 일정 저장 (${selectedIds.size}개)
+          </button>
+        `}
       </div>
     `;
 
@@ -2055,17 +2096,23 @@ function openConfirmModal(scheduleId) {
       });
     });
 
-    body.querySelector('#submitConfirmOptionsBtn').addEventListener('click', () => {
-      if (selectedIds.size === 0) {
-        showToast('확정할 일정을 최소 1개 이상 선택해 주세요.', true);
-        return;
-      }
-      changeScheduleStatus(scheduleId, 'confirmed', Array.from(selectedIds));
-    });
+    const keepOpenBtn = body.querySelector('#submitConfirmKeepOpenBtn');
+    if (keepOpenBtn) {
+      keepOpenBtn.addEventListener('click', () => {
+        changeScheduleStatus(scheduleId, 'open', Array.from(selectedIds));
+      });
+    }
 
-    body.querySelector('[data-pick-close]').addEventListener('click', () => {
-      changeScheduleStatus(scheduleId, 'closed', []);
-    });
+    const confirmCloseBtn = body.querySelector('#submitConfirmAndCloseBtn');
+    if (confirmCloseBtn) {
+      confirmCloseBtn.addEventListener('click', () => {
+        if (selectedIds.size === 0) {
+          showToast('확정할 일정을 최소 1개 이상 선택해 주세요.', true);
+          return;
+        }
+        changeScheduleStatus(scheduleId, 'confirmed', Array.from(selectedIds));
+      });
+    }
   };
 
   renderConfirmBody();
