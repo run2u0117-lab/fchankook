@@ -2837,14 +2837,17 @@ async function handleOrderSubmit(e) {
   const itemType = itemTypeEl ? itemTypeEl.value : '';
   const quantity = parseInt(document.getElementById('orderQuantity').value, 10);
   const sizeSelect = document.getElementById('orderSizeSelect').value;
+  const sleeveSelect = document.getElementById('orderSleeveSelect')?.value || '';
   const jerseySelect = document.getElementById('orderJerseySelect')?.value || '';
   const customSize = document.getElementById('orderCustomSizeInput')?.value.trim() || '';
   const name = state.profile.name || document.getElementById('orderApplicantName').value.trim();
   const employeeId = state.profile.employee_id || document.getElementById('orderApplicantId').value.trim();
   const rawNotes = document.getElementById('orderNotesInput')?.value.trim() || '';
-  const notes = jerseySelect
-    ? (`[등번호: ${jerseySelect}번]` + (rawNotes ? ` ${rawNotes}` : ''))
-    : rawNotes;
+  const metaParts = [];
+  if (sleeveSelect) metaParts.push(`[${sleeveSelect}]`);
+  if (jerseySelect) metaParts.push(`[등번호: ${jerseySelect}번]`);
+  if (rawNotes) metaParts.push(rawNotes);
+  const notes = metaParts.join(' ');
 
   if (!itemType) {
     showToast('신청 아이템 유형을 선택해 주세요.', true);
@@ -2900,6 +2903,7 @@ async function handleOrderSubmit(e) {
     // 폼 입력 리셋 (이름, 사번은 유지)
     document.getElementById('orderQuantity').value = '1';
     document.getElementById('orderSizeSelect').value = '';
+    if (document.getElementById('orderSleeveSelect')) document.getElementById('orderSleeveSelect').value = '';
     if (document.getElementById('orderJerseySelect')) document.getElementById('orderJerseySelect').value = '';
     document.getElementById('orderCustomSizeGroup')?.classList.add('hidden');
     if (document.getElementById('orderCustomSizeInput')) document.getElementById('orderCustomSizeInput').value = '';
@@ -3031,7 +3035,7 @@ function renderOrdersSection() {
     '      <th>수량</th>',
     '      <th>사이즈</th>',
     '      <th>신청자</th>',
-    '      <th>비고 (마킹 등)</th>',
+    '      <th>유니폼 마킹 / 옵션</th>',
     '      <th>신청일시</th>',
     '      <th style="text-align:right;">상태/관리</th>',
     '    </tr>',
