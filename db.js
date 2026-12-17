@@ -1065,6 +1065,16 @@ async function updateOrderStatus(id, status) {
     return get(`SELECT * FROM orders WHERE id = ?`, [id]);
 }
 
+async function updateOrder(id, { item_type, quantity, size, notes, status }) {
+    await run(
+        `UPDATE orders
+         SET item_type = ?, quantity = ?, size = ?, notes = ?, status = ?, updated_at = CURRENT_TIMESTAMP
+         WHERE id = ?`,
+        [item_type, quantity, size, notes || '', status || '신청접수', id]
+    );
+    return get(`SELECT * FROM orders WHERE id = ?`, [id]);
+}
+
 async function deleteOrder(id, employee_id) {
     if (employee_id) {
         return run(`DELETE FROM orders WHERE id = ? AND employee_id = ?`, [id, employee_id]);
@@ -1219,6 +1229,7 @@ module.exports = {
     replaceMemberScheduleVotes,
     getAllOrders,
     createOrder,
+    updateOrder,
     updateOrderStatus,
     deleteOrder,
     getAllPresentations,

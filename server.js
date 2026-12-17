@@ -645,6 +645,45 @@ app.post('/api/orders', async (req, res) => {
         }
     });
 
+app.put('/api/orders/:id', async (req, res) => {
+    try {
+        const id = parseInt(req.params.id, 10);
+        const { item_type, quantity, size, notes, status } = req.body || {};
+        const validItemTypes = ['유니폼 구입', '우수회원 신청', '축구 용품 신청'];
+        const validStatuses = ['신청접수', '수령완료'];
+        if (isNaN(id)) {
+            return res.status(400).json({ error: '유효한 신청 ID가 아닙니다.' });
+        }
+        if (!item_type || !validItemTypes.includes(String(item_type).trim())) {
+            return res.status(400).json({ error: '신청 항목을 올바르게 선택해 주세요.' });
+        }
+        const qty = parseInt(quantity, 10);
+        if (isNaN(qty) || qty < 1) {
+            return res.status(400).json({ error: '수량은 1개 이상 입력해 주세요.' });
+        }
+        if (!size || !String(size).trim()) {
+            return res.status(400).json({ error: '사이즈를 입력해 주세요.' });
+        }
+        const nextStatus = validStatuses.includes(String(status || '').trim()) ? String(status).trim() : '신청접수';
+
+        const updated = await db.updateOrder(id, {
+            item_type: String(item_type).trim(),
+            quantity: qty,
+            size: String(size).trim(),
+            notes: notes ? String(notes).trim() : '',
+            status: nextStatus
+        });
+        if (!updated) {
+            return res.status(404).json({ error: '해당 신청 내역을 찾을 수 없습니다.' });
+        }
+        broadcastEvent('orders_updated', { action: 'update', id });
+        res.json({ order: updated });
+    } catch (err) {
+        console.error('[ERROR] PUT /api/orders/:id:', err);
+        res.status(500).json({ error: '신청 내역 수정 중 오류가 발생했습니다.' });
+    }
+});
+
 app.patch('/api/orders/:id/status', async (req, res) => {
     try {
         const id = parseInt(req.params.id, 10);

@@ -2829,6 +2829,7 @@ function bindOrdersEvents() {
 
   // 5. 주문 폼 제출
   document.getElementById('orderForm')?.addEventListener('submit', handleOrderSubmit);
+  document.getElementById('orderEditForm')?.addEventListener('submit', handleOrderEditSubmit);
 }
 
 async function handleOrderSubmit(e) {
@@ -3009,10 +3010,11 @@ function renderOrdersSection() {
       '  <option value="신청접수"' + (currentStatus === '신청접수' ? ' selected' : '') + '>신청접수</option>' +
       '  <option value="수령완료"' + (currentStatus === '수령완료' ? ' selected' : '') + '>수령완료</option>' +
       '</select>';
-    const cancelBtnHtml = isMyOrder
-      ? (' <button type="button" class="btn btn-xs btn-outline" style="color:var(--danger); border-color:var(--danger);" onclick="handleCancelOrder(' + order.id + ', \'' + safeItemType + '\')">취소</button>')
-      : '';
-    const actionHtml = '<div class="order-status-actions">' + statusSelectHtml + cancelBtnHtml + '</div>';
+    const editBtnHtml =
+      '<button type="button" class="btn btn-xs btn-outline" onclick="openOrderEditModal(' + order.id + ')">수정</button>';
+    const deleteBtnHtml =
+      '<button type="button" class="btn btn-xs btn-outline" style="color:var(--danger); border-color:var(--danger);" onclick="handleDeleteOrder(' + order.id + ', \'' + safeItemType + '\')">삭제</button>';
+    const actionHtml = '<div class="order-status-actions">' + statusSelectHtml + editBtnHtml + deleteBtnHtml + '</div>';
 
     return [
       '<tr>',
@@ -3067,6 +3069,77 @@ window.handleChangeOrderStatus = async function(id, status) {
   } catch (err) {
     showToast(err.message, true);
     renderOrdersSection();
+  }
+};
+
+window.openOrderEditModal = function(id) {
+  const order = (state.orders || []).find((o) => Number(o.id) === Number(id));
+  if (!order) return;
+  document.getElementById('editOrderId').value = order.id;
+  document.getElementById('editOrderItemType').value = order.item_type || '유니폼 구입';
+  document.getElementById('editOrderQuantity').value = order.quantity || 1;
+  document.getElementById('editOrderSize').value = order.size || '';
+  document.getElementById('editOrderStatus').value = order.status === '수령완료' ? '수령완료' : '신청접수';
+  document.getElementById('editOrderNotes').value = order.notes || '';
+  document.getElementById('orderEditModal').classList.remove('hidden');
+};
+
+async function handleOrderEditSubmit(e) {
+  e.preventDefault();
+  const id = Number(document.getElementById('editOrderId').value);
+  const item_type = document.getElementById('editOrderItemType').value;
+  const quantity = parseInt(document.getElementById('editOrderQuantity').value, 10);
+  const size = document.getElementById('editOrderSize').value.trim();
+  const status = document.getElementById('editOrderStatus').value;
+  const notes = document.getElementById('editOrderNotes').value.trim();
+
+  if (!id || !size || isNaN(quantity) || quantity < 1) {
+    showToast('수량과 사이즈를 올바르게 입력해 주세요.', true);
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/orders/' + id, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ item_type, quantity, size, status, notes })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || '신청 내역 수정에 실패했습니다.');
+    }
+    const ordersRes = await fetch('/api/orders');
+    if (ordersRes.ok) {
+      state.orders = await ordersRes.json();
+      renderOrdersSection();
+    }
+    closeModal('orderEditModal');
+    showToast('신청 내역이 수정되었습니다.');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+window.handleDeleteOrder = async function(id, itemType) {
+  if (!confirm('[' + itemType + '] 신청 내역을 삭제하시겠습니까?')) return;
+  try {
+    const res = await fetch('/api/orders/' + id, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || '신청 내역 삭제에 실패했습니다.');
+    }
+    const ordersRes = await fetch('/api/orders');
+    if (ordersRes.ok) {
+      state.orders = await ordersRes.json();
+      renderOrdersSection();
+    }
+    showToast('신청 내역이 삭제되었습니다.');
+  } catch (err) {
+    showToast(err.message, true);
   }
 };
 

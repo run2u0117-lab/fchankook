@@ -660,6 +660,54 @@
     </div>
   </div>
 
+  <!-- 모달: 용품 신청 내역 수정 -->
+  <div class="modal-backdrop hidden" id="orderEditModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>용품 신청 내역 수정</h3>
+        <button type="button" class="icon-btn" data-close="orderEditModal">✕</button>
+      </div>
+      <form id="orderEditForm" class="modal-body">
+        <input type="hidden" id="editOrderId" />
+        <div class="form-row">
+          <div class="form-group flex-2">
+            <label for="editOrderItemType">신청 항목 <span class="req">*</span></label>
+            <select id="editOrderItemType" required>
+              <option value="유니폼 구입">유니폼 구입</option>
+              <option value="우수회원 신청">우수회원 신청</option>
+              <option value="축구 용품 신청">축구 용품 신청</option>
+            </select>
+          </div>
+          <div class="form-group flex-1">
+            <label for="editOrderQuantity">수량 <span class="req">*</span></label>
+            <input type="number" id="editOrderQuantity" min="1" max="99" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="editOrderSize">사이즈 <span class="req">*</span></label>
+            <input type="text" id="editOrderSize" required placeholder="예: 105(XL)" maxlength="50" />
+          </div>
+          <div class="form-group flex-1">
+            <label for="editOrderStatus">상태</label>
+            <select id="editOrderStatus">
+              <option value="신청접수">신청접수</option>
+              <option value="수령완료">수령완료</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="editOrderNotes">유니폼 마킹 / 옵션</label>
+          <input type="text" id="editOrderNotes" placeholder="예시: [긴팔] [등번호: 8번] Hyungseok Kim" maxlength="120" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="orderEditModal">취소</button>
+          <button type="submit" class="btn btn-primary">수정 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 모달: 일정 확정 선택 -->
   <div class="modal-backdrop hidden" id="confirmModal">
     <div class="modal-card modal-sm">
@@ -680,6 +728,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=4"></script>
+  <script src="/app.js?v=5"></script>
 </body>
 </html>
