@@ -149,12 +149,19 @@ app.get('/api/events', (req, res) => {
 // ===== 전체 상태 조회 =====
 app.get('/api/state', async (_req, res) => {
     try {
-        const [schedules, venues, members, orders] = await Promise.all([db.getAllSchedules(), db.getAllVenues(), db.getAllMembers(), db.getAllOrders()]);
+        const [schedules, venues, members, orders, formation] = await Promise.all([
+            db.getAllSchedules(),
+            db.getAllVenues(),
+            db.getAllMembers(),
+            db.getAllOrders(),
+            db.getFormationState()
+        ]);
         res.json({
             schedules,
             venues,
             members,
             orders,
+            formation,
             connectedClients: sseClients.size,
             serverTime: new Date().toISOString()
         });
@@ -720,6 +727,29 @@ app.delete('/api/orders/:id', async (req, res) => {
     } catch (err) {
         console.error('[ERROR] DELETE /api/orders/:id:', err);
         res.status(500).json({ error: '신청 취소 중 오류가 발생했습니다.' });
+    }
+});
+
+// ===== 11:11 포메이션 API =====
+app.get('/api/formation', async (_req, res) => {
+    try {
+        const formation = await db.getFormationState();
+        res.json(formation);
+    } catch (err) {
+        console.error('[ERROR] GET /api/formation:', err);
+        res.status(500).json({ error: '포메이션 정보를 불러오지 못했습니다.' });
+    }
+});
+
+app.put('/api/formation', async (req, res) => {
+    try {
+        const { preset, title, slots, guests, updated_by } = req.body || {};
+        const formation = await db.saveFormationState({ preset, title, slots, guests, updated_by });
+        broadcastEvent('formation_updated', { preset: formation.preset, updated_by: formation.updated_by });
+        res.json(formation);
+    } catch (err) {
+        console.error('[ERROR] PUT /api/formation:', err);
+        res.status(500).json({ error: '포메이션 저장 중 오류가 발생했습니다.' });
     }
 });
 

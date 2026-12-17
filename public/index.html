@@ -107,6 +107,10 @@
             <span class="nav-icon">👥</span>
             <span>회원 정보</span>
           </button>
+          <button type="button" class="nav-tab" data-tab="formation">
+            <span class="nav-icon">⚽</span>
+            <span>포메이션</span>
+          </button>
         </nav>
 
         <div class="topbar-actions">
@@ -215,6 +219,116 @@
 
         <div id="membersSummaryGrid" class="ranking-summary-grid"></div>
         <div id="membersTableContainer"></div>
+      </section>
+
+      <!-- 탭 5: 11:11 포메이션 -->
+      <section id="tab-formation" class="tab-panel">
+        <div class="section-header">
+          <div>
+            <h1>⚽ 11:11 포메이션 전술판</h1>
+            <p class="section-subtitle">추천 포메이션을 선택하고 경기장 위 각 포지션 원을 클릭해 회원 또는 용병을 배정하세요.</p>
+          </div>
+          <div class="header-controls formation-header-controls">
+            <select id="formationPresetSelect" class="formation-preset-select" aria-label="포메이션 선택">
+              <option value="4-4-2">4-4-2 (밸런스 기본형)</option>
+              <option value="4-3-3">4-3-3 (윙 공격형)</option>
+              <option value="4-2-3-1">4-2-3-1 (현대 표준형)</option>
+              <option value="3-5-2">3-5-2 (중원 장악형)</option>
+              <option value="3-5-1-1">3-5-1-1 (원톱·처진 스트라이커)</option>
+              <option value="3-4-3">3-4-3 (전방 압박형)</option>
+              <option value="4-1-4-1">4-1-4-1 (수비 안정형)</option>
+              <option value="5-3-2">5-3-2 (수비·역습형)</option>
+            </select>
+            <button type="button" class="btn btn-outline btn-sm" id="copyFormationTextBtn">📋 라인업 복사</button>
+            <button type="button" class="btn btn-outline btn-sm" id="resetFormationBtn">초기화</button>
+            <button type="button" class="btn btn-primary btn-sm" id="saveFormationBtn">💾 포메이션 저장</button>
+          </div>
+        </div>
+
+        <!-- 추천 포메이션 빠른 선택 칩 -->
+        <div class="formation-preset-pills" id="formationPresetPills">
+          <button type="button" class="pill active" data-formation-preset="4-4-2">4-4-2</button>
+          <button type="button" class="pill" data-formation-preset="4-3-3">4-3-3</button>
+          <button type="button" class="pill" data-formation-preset="4-2-3-1">4-2-3-1</button>
+          <button type="button" class="pill" data-formation-preset="3-5-2">3-5-2</button>
+          <button type="button" class="pill" data-formation-preset="3-5-1-1">3-5-1-1</button>
+          <button type="button" class="pill" data-formation-preset="3-4-3">3-4-3</button>
+          <button type="button" class="pill" data-formation-preset="4-1-4-1">4-1-4-1</button>
+          <button type="button" class="pill" data-formation-preset="5-3-2">5-3-2</button>
+        </div>
+
+        <div class="formation-layout">
+          <!-- 좌측: 11:11 잔디 전술판 -->
+          <div class="formation-pitch-column">
+            <div class="formation-pitch-card">
+              <div class="formation-pitch-meta">
+                <div class="formation-pitch-meta-left">
+                  <span class="badge badge-confirmed" id="formationActiveBadge">4-4-2</span>
+                  <span id="formationAssignedCount" class="formation-count-text">배정: 0 / 11명</span>
+                </div>
+                <span class="voter-dept" id="formationSavedMeta">원을 클릭하여 선수를 배정하세요</span>
+              </div>
+
+              <div class="pitch-board" id="formationPitchBoard">
+                <!-- SVG 축구장 라인 -->
+                <svg class="pitch-lines-svg" viewBox="0 0 680 1000" preserveAspectRatio="none" aria-hidden="true">
+                  <!-- 외곽 터치라인 -->
+                  <rect x="28" y="28" width="624" height="944" fill="none" stroke="rgba(255,255,255,0.82)" stroke-width="3" />
+                  <!-- 하프라인 & 센터서클 -->
+                  <line x1="28" y1="500" x2="652" y2="500" stroke="rgba(255,255,255,0.82)" stroke-width="3" />
+                  <circle cx="340" cy="500" r="88" fill="none" stroke="rgba(255,255,255,0.82)" stroke-width="3" />
+                  <circle cx="340" cy="500" r="5" fill="rgba(255,255,255,0.9)" />
+                  <!-- 상단 페널티박스 & 골에어리어 -->
+                  <rect x="148" y="28" width="384" height="156" fill="none" stroke="rgba(255,255,255,0.82)" stroke-width="3" />
+                  <rect x="242" y="28" width="196" height="58" fill="none" stroke="rgba(255,255,255,0.82)" stroke-width="3" />
+                  <circle cx="340" cy="134" r="4.5" fill="rgba(255,255,255,0.9)" />
+                  <path d="M 266 184 A 88 88 0 0 0 414 184" fill="none" stroke="rgba(255,255,255,0.82)" stroke-width="3" />
+                  <!-- 하단 페널티박스 & 골에어리어 -->
+                  <rect x="148" y="816" width="384" height="156" fill="none" stroke="rgba(255,255,255,0.82)" stroke-width="3" />
+                  <rect x="242" y="914" width="196" height="58" fill="none" stroke="rgba(255,255,255,0.82)" stroke-width="3" />
+                  <circle cx="340" cy="866" r="4.5" fill="rgba(255,255,255,0.9)" />
+                  <path d="M 266 816 A 88 88 0 0 1 414 816" fill="none" stroke="rgba(255,255,255,0.82)" stroke-width="3" />
+                  <!-- 코너 아크 -->
+                  <path d="M 28 46 A 18 18 0 0 0 46 28" fill="none" stroke="rgba(255,255,255,0.82)" stroke-width="3" />
+                  <path d="M 634 28 A 18 18 0 0 0 652 46" fill="none" stroke="rgba(255,255,255,0.82)" stroke-width="3" />
+                  <path d="M 28 954 A 18 18 0 0 1 46 972" fill="none" stroke="rgba(255,255,255,0.82)" stroke-width="3" />
+                  <path d="M 634 972 A 18 18 0 0 1 652 954" fill="none" stroke="rgba(255,255,255,0.82)" stroke-width="3" />
+                </svg>
+                <!-- 11명 포지션 노드 동적 렌더링 -->
+                <div class="pitch-nodes-layer" id="formationNodesLayer"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 우측: 용병 추가 & 라인업 요약 -->
+          <div class="formation-side-column">
+            <!-- 비회원(용병) 추가 카드 -->
+            <div class="card formation-side-card">
+              <div class="card-header">
+                <h2 class="card-title">➕ 회원 외 인원(용병) 추가</h2>
+              </div>
+              <form id="formationGuestForm" class="formation-guest-form">
+                <div class="form-row">
+                  <div class="form-group flex-2" style="margin-bottom:0;">
+                    <input type="text" id="formationGuestNameInput" placeholder="예: 용병1" maxlength="20" />
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-sm" id="addFormationGuestBtn">+ 용병 추가</button>
+                </div>
+                <p class="formation-guest-help">추가한 용병은 포메이션 원 클릭 시 회원 목록과 함께 바로 선택할 수 있습니다.</p>
+              </form>
+              <div id="formationGuestList" class="formation-guest-list"></div>
+            </div>
+
+            <!-- 현재 배정된 선발 명단 -->
+            <div class="card formation-side-card">
+              <div class="card-header">
+                <h2 class="card-title">📋 포지션별 선발 라인업</h2>
+                <span class="badge badge-type" id="formationLineupBadge">0 / 11</span>
+              </div>
+              <div id="formationLineupList" class="formation-lineup-list"></div>
+            </div>
+          </div>
+        </div>
       </section>
     
       <!-- 용품 구입 탭 -->
@@ -708,6 +822,27 @@
     </div>
   </div>
 
+  <!-- 모달: 포메이션 선수 배정 -->
+  <div class="modal-backdrop hidden" id="formationPlayerModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="formationPickerTitle">포지션 선수 선택</h3>
+        <button type="button" class="icon-btn" data-close="formationPlayerModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="formation-picker-top">
+          <div class="search-input-wrap" style="flex:1;">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="formationPlayerSearch" class="ranking-search-field" style="width:100%;" placeholder="회원 이름, 등번호, 용병 검색..." />
+          </div>
+          <button type="button" class="btn btn-sm btn-outline" id="formationQuickAddGuestBtn">+ 용병 추가</button>
+          <button type="button" class="btn btn-sm btn-ghost hidden" id="formationClearSlotBtn" style="color:var(--danger);">배정 해제</button>
+        </div>
+        <div id="formationPickerList" class="formation-picker-list"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- 모달: 일정 확정 선택 -->
   <div class="modal-backdrop hidden" id="confirmModal">
     <div class="modal-card modal-sm">
@@ -728,6 +863,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=6"></script>
+  <script src="/app.js?v=7"></script>
 </body>
 </html>

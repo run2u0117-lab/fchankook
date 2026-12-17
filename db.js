@@ -244,6 +244,18 @@ async function _doInitDatabase() {
         );
     `);
 
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS formations (
+            id INTEGER PRIMARY KEY,
+            preset VARCHAR(50) NOT NULL DEFAULT '4-4-2',
+            title VARCHAR(255) DEFAULT '11:11 경기 포메이션',
+            slots_json TEXT NOT NULL DEFAULT '{}',
+            guests_json TEXT NOT NULL DEFAULT '[]',
+            updated_by VARCHAR(100) DEFAULT '',
+            updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        );
+    `);
+
     // 초기 장소 데이터 여부 확인 후 시드
     const venueCountRes = await get('SELECT COUNT(*) AS count FROM venues');
     const venueCount = venueCountRes ? parseInt(venueCountRes.count, 10) : 0;
@@ -1204,9 +1216,59 @@ async function upsertPresentationSurvey(presentationId, data) {
     return getPresentationById(presentationId);
 }
 
+async function getFormationState() {
+    const row = await get(`SELECT * FROM formations WHERE id = 1`);
+    if (!row) {
+        return {
+            preset: '4-4-2',
+            title: '11:11 경기 포메이션',
+            slots: {},
+            guests: [],
+            updated_by: '',
+            updated_at: null
+        };
+    }
+    let slots = {};
+    let guests = [];
+    try { slots = JSON.parse(row.slots_json || '{}') || {}; } catch (_e) { slots = {}; }
+    try { guests = JSON.parse(row.guests_json || '[]') || []; } catch (_e) { guests = []; }
+    return {
+        preset: row.preset || '4-4-2',
+        title: row.title || '11:11 경기 포메이션',
+        slots,
+        guests,
+        updated_by: row.updated_by || '',
+        updated_at: row.updated_at || null
+    };
+}
+
+async function saveFormationState({ preset, title, slots, guests, updated_by }) {
+    const safePreset = String(preset || '4-4-2').trim();
+    const safeTitle = String(title || '11:11 경기 포메이션').trim();
+    const slotsJson = JSON.stringify(slots && typeof slots === 'object' ? slots : {});
+    const guestsJson = JSON.stringify(Array.isArray(guests) ? guests : []);
+    const safeUpdater = String(updated_by || '').trim();
+
+    await pool.query(
+        `INSERT INTO formations (id, preset, title, slots_json, guests_json, updated_by, updated_at)
+         VALUES (1, $1, $2, $3, $4, $5, CURRENT_TIMESTAMP)
+         ON CONFLICT (id) DO UPDATE SET
+           preset = EXCLUDED.preset,
+           title = EXCLUDED.title,
+           slots_json = EXCLUDED.slots_json,
+           guests_json = EXCLUDED.guests_json,
+           updated_by = EXCLUDED.updated_by,
+           updated_at = CURRENT_TIMESTAMP`,
+        [safePreset, safeTitle, slotsJson, guestsJson, safeUpdater]
+    );
+    return getFormationState();
+}
+
 module.exports = {
     pool,
     initDatabase,
+    getFormationState,
+    saveFormationState,
     getAllMembers,
     upsertMemberInfo,
     deleteMemberInfo,

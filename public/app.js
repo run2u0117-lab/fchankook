@@ -9,6 +9,16 @@
   profile: loadSessionProfile(),
   members: [],
   memberSearch: '',
+  formation: {
+    preset: '4-4-2',
+    title: '11:11 경기 포메이션',
+    slots: {},
+    guests: [],
+    updated_by: '',
+    updated_at: null
+  },
+  activeFormationSlotIndex: null,
+  formationPlayerSearch: '',
   rankingSearch: '',
   orders: [],
   orderView: 'all',
@@ -182,6 +192,8 @@ function bindStaticEvents() {
     state.memberSearch = e.target.value || '';
     renderMembersSection();
   });
+
+  bindFormationEvents();
   document.getElementById('toggleCalendarPickerBtn').addEventListener('click', toggleCalendarPicker);
   document.getElementById('addOptionRowBtn').addEventListener('click', () => appendOptionRow());
 
@@ -217,6 +229,8 @@ function switchTab(tab) {
     renderRankingSection();
   } else if (tab === 'members') {
     renderMembersSection();
+  } else if (tab === 'formation') {
+    renderFormationSection();
   } else {
     renderSchedulesSection();
   }
@@ -232,6 +246,16 @@ async function fetchFullState() {
     state.venues = data.venues || [];
     state.members = data.members || [];
       state.orders = data.orders || [];
+    if (data.formation) {
+      state.formation = {
+        preset: data.formation.preset || '4-4-2',
+        title: data.formation.title || '11:11 경기 포메이션',
+        slots: data.formation.slots || {},
+        guests: Array.isArray(data.formation.guests) ? data.formation.guests : [],
+        updated_by: data.formation.updated_by || '',
+        updated_at: data.formation.updated_at || null
+      };
+    }
     state.connectedClients = data.connectedClients || 1;
     ensureSelectedVenue();
     renderAll();
@@ -311,6 +335,28 @@ function connectSSE() {
       if (res.ok) {
         state.members = await res.json();
         renderMembersSection();
+        renderFormationSection();
+      }
+    } catch {}
+  });
+
+  source.addEventListener('formation_updated', async (e) => {
+    const payload = JSON.parse(e.data);
+    updatePresence(payload.connectedClients);
+    pulseLiveBadge();
+    try {
+      const res = await fetch('/api/formation');
+      if (res.ok) {
+        const f = await res.json();
+        state.formation = {
+          preset: f.preset || '4-4-2',
+          title: f.title || '11:11 경기 포메이션',
+          slots: f.slots || {},
+          guests: Array.isArray(f.guests) ? f.guests : [],
+          updated_by: f.updated_by || '',
+          updated_at: f.updated_at || null
+        };
+        renderFormationSection();
       }
     } catch {}
   });
@@ -353,7 +399,492 @@ function renderAll() {
   renderVenuesSection();
   renderRankingSection();
   renderMembersSection();
+  renderFormationSection();
   populateAvailableJerseySelect();
+}
+
+// ===== 11:11 포메이션 전술판 =====
+const FORMATION_PRESETS = {
+  '4-4-2': [
+    { pos: 'GK', label: 'GK', x: 50, y: 90, isGk: true },
+    { pos: 'LB', label: 'LB', x: 16, y: 72 },
+    { pos: 'LCB', label: 'CB', x: 38, y: 75 },
+    { pos: 'RCB', label: 'CB', x: 62, y: 75 },
+    { pos: 'RB', label: 'RB', x: 84, y: 72 },
+    { pos: 'LM', label: 'LM', x: 16, y: 46 },
+    { pos: 'LCM', label: 'CM', x: 38, y: 49 },
+    { pos: 'RCM', label: 'CM', x: 62, y: 49 },
+    { pos: 'RM', label: 'RM', x: 84, y: 46 },
+    { pos: 'LST', label: 'ST', x: 38, y: 20 },
+    { pos: 'RST', label: 'ST', x: 62, y: 20 }
+  ],
+  '4-3-3': [
+    { pos: 'GK', label: 'GK', x: 50, y: 90, isGk: true },
+    { pos: 'LB', label: 'LB', x: 16, y: 73 },
+    { pos: 'LCB', label: 'CB', x: 38, y: 76 },
+    { pos: 'RCB', label: 'CB', x: 62, y: 76 },
+    { pos: 'RB', label: 'RB', x: 84, y: 73 },
+    { pos: 'CDM', label: 'CDM', x: 50, y: 56 },
+    { pos: 'LCM', label: 'CM', x: 28, y: 45 },
+    { pos: 'RCM', label: 'CM', x: 72, y: 45 },
+    { pos: 'LW', label: 'LW', x: 18, y: 23 },
+    { pos: 'ST', label: 'ST', x: 50, y: 17 },
+    { pos: 'RW', label: 'RW', x: 82, y: 23 }
+  ],
+  '4-2-3-1': [
+    { pos: 'GK', label: 'GK', x: 50, y: 90, isGk: true },
+    { pos: 'LB', label: 'LB', x: 16, y: 74 },
+    { pos: 'LCB', label: 'CB', x: 38, y: 77 },
+    { pos: 'RCB', label: 'CB', x: 62, y: 77 },
+    { pos: 'RB', label: 'RB', x: 84, y: 74 },
+    { pos: 'LDM', label: 'CDM', x: 37, y: 57 },
+    { pos: 'RDM', label: 'CDM', x: 63, y: 57 },
+    { pos: 'LAM', label: 'LM', x: 18, y: 36 },
+    { pos: 'CAM', label: 'CAM', x: 50, y: 36 },
+    { pos: 'RAM', label: 'RM', x: 82, y: 36 },
+    { pos: 'ST', label: 'ST', x: 50, y: 16 }
+  ],
+  '3-5-2': [
+    { pos: 'GK', label: 'GK', x: 50, y: 90, isGk: true },
+    { pos: 'LCB', label: 'CB', x: 25, y: 75 },
+    { pos: 'CB', label: 'CB', x: 50, y: 77 },
+    { pos: 'RCB', label: 'CB', x: 75, y: 75 },
+    { pos: 'LWB', label: 'LWB', x: 14, y: 50 },
+    { pos: 'LCM', label: 'CM', x: 34, y: 47 },
+    { pos: 'CDM', label: 'CDM', x: 50, y: 57 },
+    { pos: 'RCM', label: 'CM', x: 66, y: 47 },
+    { pos: 'RWB', label: 'RWB', x: 86, y: 50 },
+    { pos: 'LST', label: 'ST', x: 37, y: 20 },
+    { pos: 'RST', label: 'ST', x: 63, y: 20 }
+  ],
+  '3-5-1-1': [
+    { pos: 'GK', label: 'GK', x: 50, y: 90, isGk: true },
+    { pos: 'LCB', label: 'CB', x: 25, y: 76 },
+    { pos: 'CB', label: 'CB', x: 50, y: 78 },
+    { pos: 'RCB', label: 'CB', x: 75, y: 76 },
+    { pos: 'LWB', label: 'LWB', x: 14, y: 52 },
+    { pos: 'LCM', label: 'CM', x: 34, y: 50 },
+    { pos: 'CDM', label: 'CDM', x: 50, y: 59 },
+    { pos: 'RCM', label: 'CM', x: 66, y: 50 },
+    { pos: 'RWB', label: 'RWB', x: 86, y: 52 },
+    { pos: 'CF', label: 'CF', x: 50, y: 31 },
+    { pos: 'ST', label: 'ST', x: 50, y: 15 }
+  ],
+  '3-4-3': [
+    { pos: 'GK', label: 'GK', x: 50, y: 90, isGk: true },
+    { pos: 'LCB', label: 'CB', x: 25, y: 75 },
+    { pos: 'CB', label: 'CB', x: 50, y: 77 },
+    { pos: 'RCB', label: 'CB', x: 75, y: 75 },
+    { pos: 'LM', label: 'LM', x: 16, y: 48 },
+    { pos: 'LCM', label: 'CM', x: 39, y: 51 },
+    { pos: 'RCM', label: 'CM', x: 61, y: 51 },
+    { pos: 'RM', label: 'RM', x: 84, y: 48 },
+    { pos: 'LW', label: 'LW', x: 20, y: 23 },
+    { pos: 'ST', label: 'ST', x: 50, y: 17 },
+    { pos: 'RW', label: 'RW', x: 80, y: 23 }
+  ],
+  '4-1-4-1': [
+    { pos: 'GK', label: 'GK', x: 50, y: 90, isGk: true },
+    { pos: 'LB', label: 'LB', x: 16, y: 74 },
+    { pos: 'LCB', label: 'CB', x: 38, y: 77 },
+    { pos: 'RCB', label: 'CB', x: 62, y: 77 },
+    { pos: 'RB', label: 'RB', x: 84, y: 74 },
+    { pos: 'CDM', label: 'CDM', x: 50, y: 59 },
+    { pos: 'LM', label: 'LM', x: 15, y: 39 },
+    { pos: 'LCM', label: 'CM', x: 38, y: 41 },
+    { pos: 'RCM', label: 'CM', x: 62, y: 41 },
+    { pos: 'RM', label: 'RM', x: 85, y: 39 },
+    { pos: 'ST', label: 'ST', x: 50, y: 17 }
+  ],
+  '5-3-2': [
+    { pos: 'GK', label: 'GK', x: 50, y: 90, isGk: true },
+    { pos: 'LWB', label: 'LWB', x: 13, y: 67 },
+    { pos: 'LCB', label: 'CB', x: 31, y: 75 },
+    { pos: 'CB', label: 'CB', x: 50, y: 77 },
+    { pos: 'RCB', label: 'CB', x: 69, y: 75 },
+    { pos: 'RWB', label: 'RWB', x: 87, y: 67 },
+    { pos: 'LCM', label: 'CM', x: 28, y: 47 },
+    { pos: 'CM', label: 'CM', x: 50, y: 50 },
+    { pos: 'RCM', label: 'CM', x: 72, y: 47 },
+    { pos: 'LST', label: 'ST', x: 37, y: 20 },
+    { pos: 'RST', label: 'ST', x: 63, y: 20 }
+  ]
+};
+
+function bindFormationEvents() {
+  const select = document.getElementById('formationPresetSelect');
+  if (select) {
+    select.addEventListener('change', () => {
+      state.formation.preset = select.value;
+      renderFormationSection();
+    });
+  }
+
+  document.getElementById('formationPresetPills')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-formation-preset]');
+    if (!btn) return;
+    state.formation.preset = btn.dataset.formationPreset;
+    renderFormationSection();
+  });
+
+  document.getElementById('saveFormationBtn')?.addEventListener('click', saveFormationToServer);
+
+  document.getElementById('resetFormationBtn')?.addEventListener('click', () => {
+    if (!confirm('현재 배치된 11명 선발 배정을 모두 초기화할까요?')) return;
+    state.formation.slots = {};
+    renderFormationSection();
+    showToast('포메이션 배정이 초기화되었습니다. 저장 버튼을 눌러 반영하세요.');
+  });
+
+  document.getElementById('copyFormationTextBtn')?.addEventListener('click', copyFormationLineupText);
+
+  document.getElementById('formationGuestForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = document.getElementById('formationGuestNameInput');
+    const raw = (input?.value || '').trim();
+    const nextIdx = (state.formation.guests || []).length + 1;
+    const guestName = raw || `용병${nextIdx}`;
+    addFormationGuest(guestName);
+    if (input) input.value = '';
+  });
+
+  document.getElementById('formationPlayerSearch')?.addEventListener('input', (e) => {
+    state.formationPlayerSearch = e.target.value || '';
+    renderFormationPickerList();
+  });
+
+  document.getElementById('formationQuickAddGuestBtn')?.addEventListener('click', () => {
+    const nextIdx = (state.formation.guests || []).length + 1;
+    const guestName = prompt('추가할 회원 외 인원(용병) 이름을 입력하세요:', `용병${nextIdx}`);
+    if (!guestName || !guestName.trim()) return;
+    const created = addFormationGuest(guestName.trim());
+    if (created && state.activeFormationSlotIndex !== null) {
+      assignPlayerToSlot(state.activeFormationSlotIndex, created);
+      closeModal('formationPlayerModal');
+    }
+  });
+
+  document.getElementById('formationClearSlotBtn')?.addEventListener('click', () => {
+    if (state.activeFormationSlotIndex !== null) {
+      delete state.formation.slots[String(state.activeFormationSlotIndex)];
+      renderFormationSection();
+      closeModal('formationPlayerModal');
+    }
+  });
+}
+
+function addFormationGuest(name) {
+  const clean = String(name || '').trim();
+  if (!clean) return null;
+  if (!Array.isArray(state.formation.guests)) state.formation.guests = [];
+  const exists = state.formation.guests.find((g) => g.name === clean);
+  if (exists) {
+    showToast(`'${clean}'은(는) 이미 용병 목록에 있습니다.`);
+    return exists;
+  }
+  const guest = {
+    id: `guest-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    name: clean,
+    isGuest: true,
+    jersey_number: null
+  };
+  state.formation.guests.push(guest);
+  renderFormationSection();
+  renderFormationPickerList();
+  showToast(`'${clean}'이(가) 추가되었습니다.`);
+  return guest;
+}
+
+function removeFormationGuest(guestId) {
+  state.formation.guests = (state.formation.guests || []).filter((g) => g.id !== guestId);
+  for (const [k, v] of Object.entries(state.formation.slots || {})) {
+    if (v && v.id === guestId) {
+      delete state.formation.slots[k];
+    }
+  }
+  renderFormationSection();
+}
+
+function assignPlayerToSlot(slotIdx, playerObj) {
+  const slots = state.formation.slots || {};
+  // 이미 다른 포지션에 배정되어 있으면 기존 포지션에서 이동
+  for (const [k, v] of Object.entries(slots)) {
+    if (v && v.id === playerObj.id && Number(k) !== Number(slotIdx)) {
+      delete slots[k];
+    }
+  }
+  slots[String(slotIdx)] = {
+    id: playerObj.id,
+    name: playerObj.name,
+    jersey_number: playerObj.jersey_number ?? null,
+    isGuest: Boolean(playerObj.isGuest)
+  };
+  state.formation.slots = slots;
+  renderFormationSection();
+}
+
+function renderFormationSection() {
+  const nodesLayer = document.getElementById('formationNodesLayer');
+  if (!nodesLayer) return;
+
+  const presetKey = FORMATION_PRESETS[state.formation.preset] ? state.formation.preset : '4-4-2';
+  state.formation.preset = presetKey;
+  const positions = FORMATION_PRESETS[presetKey];
+  const slots = state.formation.slots || {};
+
+  const select = document.getElementById('formationPresetSelect');
+  if (select) select.value = presetKey;
+
+  document.querySelectorAll('#formationPresetPills [data-formation-preset]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.formationPreset === presetKey);
+  });
+
+  const activeBadge = document.getElementById('formationActiveBadge');
+  if (activeBadge) activeBadge.textContent = presetKey;
+
+  let assignedCount = 0;
+  nodesLayer.innerHTML = positions
+    .map((p, idx) => {
+      const assigned = slots[String(idx)];
+      if (assigned) assignedCount += 1;
+      const circleText = assigned
+        ? (assigned.jersey_number !== null && assigned.jersey_number !== undefined && assigned.jersey_number !== ''
+            ? String(assigned.jersey_number)
+            : (assigned.isGuest ? '용' : assigned.name.slice(0, 1)))
+        : '+';
+      const classes = [
+        'pitch-player-node',
+        p.isGk ? 'is-gk' : '',
+        assigned ? 'is-assigned' : '',
+        assigned && assigned.isGuest ? 'is-guest' : ''
+      ].filter(Boolean).join(' ');
+
+      return `
+        <button type="button" class="${classes}" style="left:${p.x}%; top:${p.y}%;" data-slot-idx="${idx}" title="${p.pos} 포지션 선수 선택">
+          <span class="pitch-node-circle">${escapeHtml(circleText)}</span>
+          <span class="pitch-node-pos">${escapeHtml(p.pos)}</span>
+          <span class="pitch-node-name">${assigned ? escapeHtml(assigned.name) : '미배정'}</span>
+        </button>
+      `;
+    })
+    .join('');
+
+  nodesLayer.querySelectorAll('[data-slot-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => openFormationPlayerModal(Number(btn.dataset.slotIdx)));
+  });
+
+  const countEl = document.getElementById('formationAssignedCount');
+  if (countEl) countEl.textContent = `배정: ${assignedCount} / 11명`;
+
+  const lineupBadge = document.getElementById('formationLineupBadge');
+  if (lineupBadge) lineupBadge.textContent = `${assignedCount} / 11`;
+
+  const savedMeta = document.getElementById('formationSavedMeta');
+  if (savedMeta) {
+    savedMeta.textContent = state.formation.updated_by
+      ? `최근 저장: ${state.formation.updated_by}`
+      : '원을 클릭하여 선수를 배정하세요';
+  }
+
+  // 용병 목록 렌더링
+  const guestListEl = document.getElementById('formationGuestList');
+  if (guestListEl) {
+    const guests = state.formation.guests || [];
+    guestListEl.innerHTML = guests.length === 0
+      ? '<span class="voter-dept">등록된 회원 외 인원(용병)이 없습니다.</span>'
+      : guests.map((g) => `
+          <span class="guest-chip">
+            <span>⚽ ${escapeHtml(g.name)}</span>
+            <button type="button" class="guest-chip-del" data-del-guest="${escapeHtml(g.id)}" title="용병 삭제">✕</button>
+          </span>
+        `).join('');
+
+    guestListEl.querySelectorAll('[data-del-guest]').forEach((btn) => {
+      btn.addEventListener('click', () => removeFormationGuest(btn.dataset.delGuest));
+    });
+  }
+
+  // 우측 포지션별 선발 명단 렌더링
+  const lineupEl = document.getElementById('formationLineupList');
+  if (lineupEl) {
+    lineupEl.innerHTML = positions.map((p, idx) => {
+      const assigned = slots[String(idx)];
+      return `
+        <div class="formation-lineup-row" data-lineup-slot="${idx}">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="formation-lineup-pos ${p.isGk ? 'is-gk' : ''}">${escapeHtml(p.pos)}</span>
+            ${assigned
+              ? `<strong>${escapeHtml(assigned.name)}</strong>${assigned.jersey_number !== null && assigned.jersey_number !== undefined ? `<small class="voter-dept">#${assigned.jersey_number}</small>` : ''}${assigned.isGuest ? '<span class="badge badge-type" style="font-size:0.68rem;padding:1px 6px;">용병</span>' : ''}`
+              : '<span class="voter-dept">클릭하여 배정</span>'}
+          </div>
+          <span class="voter-dept" style="font-size:0.76rem;">${assigned ? '변경 ›' : '+ 배정'}</span>
+        </div>
+      `;
+    }).join('');
+
+    lineupEl.querySelectorAll('[data-lineup-slot]').forEach((row) => {
+      row.addEventListener('click', () => openFormationPlayerModal(Number(row.dataset.lineupSlot)));
+    });
+  }
+}
+
+function openFormationPlayerModal(slotIdx) {
+  const positions = FORMATION_PRESETS[state.formation.preset] || FORMATION_PRESETS['4-4-2'];
+  const posObj = positions[slotIdx];
+  if (!posObj) return;
+
+  state.activeFormationSlotIndex = slotIdx;
+  state.formationPlayerSearch = '';
+  const searchInput = document.getElementById('formationPlayerSearch');
+  if (searchInput) searchInput.value = '';
+
+  const currentAssigned = (state.formation.slots || {})[String(slotIdx)];
+  document.getElementById('formationPickerTitle').textContent =
+    `${posObj.pos} 포지션 선수 선택${currentAssigned ? ` (현재: ${currentAssigned.name})` : ''}`;
+
+  const clearBtn = document.getElementById('formationClearSlotBtn');
+  if (clearBtn) {
+    clearBtn.classList.toggle('hidden', !currentAssigned);
+  }
+
+  renderFormationPickerList();
+  document.getElementById('formationPlayerModal').classList.remove('hidden');
+}
+
+function renderFormationPickerList() {
+  const listEl = document.getElementById('formationPickerList');
+  if (!listEl) return;
+
+  const q = (state.formationPlayerSearch || '').trim().toLowerCase();
+  const positions = FORMATION_PRESETS[state.formation.preset] || FORMATION_PRESETS['4-4-2'];
+  const slots = state.formation.slots || {};
+
+  // 현재 어느 포지션에 배정되어 있는지 맵핑
+  const assignedPosById = new Map();
+  for (const [idxStr, pl] of Object.entries(slots)) {
+    if (pl && pl.id) {
+      const p = positions[Number(idxStr)];
+      assignedPosById.set(pl.id, p ? p.pos : '배정됨');
+    }
+  }
+
+  const memberPool = [...(state.members || [])]
+    .sort((a, b) => {
+      const aNum = a.jersey_number !== null && a.jersey_number !== undefined && a.jersey_number !== '' ? Number(a.jersey_number) : 9999;
+      const bNum = b.jersey_number !== null && b.jersey_number !== undefined && b.jersey_number !== '' ? Number(b.jersey_number) : 9999;
+      if (aNum !== bNum) return aNum - bNum;
+      return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+    })
+    .map((m) => ({
+      id: `member-${m.employee_id}`,
+      name: m.name,
+      employee_id: m.employee_id,
+      jersey_number: m.jersey_number,
+      isGuest: false
+    }));
+
+  const guestPool = (state.formation.guests || []).map((g) => ({
+    id: g.id,
+    name: g.name,
+    employee_id: '',
+    jersey_number: null,
+    isGuest: true
+  }));
+
+  const combined = [...guestPool, ...memberPool].filter((p) => {
+    if (!q) return true;
+    return (
+      String(p.name || '').toLowerCase().includes(q) ||
+      String(p.jersey_number ?? '').includes(q) ||
+      String(p.employee_id || '').toLowerCase().includes(q) ||
+      (p.isGuest && '용병'.includes(q))
+    );
+  });
+
+  if (combined.length === 0) {
+    listEl.innerHTML = '<div class="empty-state" style="padding:24px;"><p>일치하는 회원이 없습니다. 상단 [+ 용병 추가]를 이용해 보세요.</p></div>';
+    return;
+  }
+
+  listEl.innerHTML = combined.map((p) => {
+    const curPos = assignedPosById.get(p.id);
+    return `
+      <button type="button" class="formation-picker-item ${curPos ? 'is-selected' : ''}" data-pick-player="${escapeHtml(p.id)}">
+        <div class="formation-picker-left">
+          ${p.isGuest
+            ? '<span class="size-badge">용병</span>'
+            : (p.jersey_number !== null && p.jersey_number !== undefined
+                ? `<span class="jersey-badge">${escapeHtml(String(p.jersey_number))}</span>`
+                : '<span class="jersey-badge">-</span>')}
+          <div>
+            <strong>${escapeHtml(p.name)}</strong>
+            ${p.employee_id ? `<div class="voter-dept">${escapeHtml(p.employee_id)}</div>` : '<div class="voter-dept">회원 외 추가 인원</div>'}
+          </div>
+        </div>
+        <div>
+          ${curPos ? `<span class="badge badge-confirmed">${escapeHtml(curPos)} 배정됨</span>` : '<span class="voter-dept">선택 ›</span>'}
+        </div>
+      </button>
+    `;
+  }).join('');
+
+  listEl.querySelectorAll('[data-pick-player]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const picked = combined.find((p) => p.id === btn.dataset.pickPlayer);
+      if (picked && state.activeFormationSlotIndex !== null) {
+        assignPlayerToSlot(state.activeFormationSlotIndex, picked);
+        closeModal('formationPlayerModal');
+      }
+    });
+  });
+}
+
+async function saveFormationToServer() {
+  const btn = document.getElementById('saveFormationBtn');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch('/api/formation', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        preset: state.formation.preset,
+        title: state.formation.title || '11:11 경기 포메이션',
+        slots: state.formation.slots || {},
+        guests: state.formation.guests || [],
+        updated_by: state.profile.name || '회원'
+      })
+    });
+    if (!res.ok) throw new Error('저장 실패');
+    const saved = await res.json();
+    state.formation = saved;
+    renderFormationSection();
+    showToast(`⚽ [${saved.preset}] 포메이션이 저장되어 모든 회원에게 공유되었습니다!`);
+  } catch (_err) {
+    showToast('포메이션 저장 중 오류가 발생했습니다.', true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function copyFormationLineupText() {
+  const presetKey = state.formation.preset || '4-4-2';
+  const positions = FORMATION_PRESETS[presetKey] || FORMATION_PRESETS['4-4-2'];
+  const slots = state.formation.slots || {};
+  const lines = [`⚽ FC 한국 11:11 라인업 (${presetKey})`];
+  positions.forEach((p, idx) => {
+    const assigned = slots[String(idx)];
+    const nameStr = assigned
+      ? `${assigned.name}${assigned.jersey_number !== null && assigned.jersey_number !== undefined ? `(#${assigned.jersey_number})` : assigned.isGuest ? '(용병)' : ''}`
+      : '미배정';
+    lines.push(`- ${p.pos}: ${nameStr}`);
+  });
+  const text = lines.join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast('라인업 텍스트가 복사되었습니다! 카톡방에 바로 붙여넣으세요.');
+  } catch (_err) {
+    showToast('복사에 실패했습니다.', true);
+  }
 }
 
 function populateAvailableJerseySelect() {
