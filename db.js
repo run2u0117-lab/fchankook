@@ -161,6 +161,7 @@ async function _doInitDatabase() {
             department VARCHAR(100) DEFAULT '',
             jersey_number INTEGER,
             uniform_size VARCHAR(30) DEFAULT '',
+            shoe_size VARCHAR(30) DEFAULT '',
             created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
         );
@@ -174,6 +175,11 @@ async function _doInitDatabase() {
     await pool.query(`
         ALTER TABLE members
         ADD COLUMN IF NOT EXISTS uniform_size VARCHAR(30) DEFAULT '';
+    `);
+
+    await pool.query(`
+        ALTER TABLE members
+        ADD COLUMN IF NOT EXISTS shoe_size VARCHAR(30) DEFAULT '';
     `);
 
     await pool.query(`
@@ -802,16 +808,17 @@ async function getAllSchedules() {
 
 async function getAllMembers() {
     return all(`
-        SELECT employee_id, name, department, jersey_number, uniform_size, created_at, updated_at
+        SELECT employee_id, name, department, jersey_number, uniform_size, shoe_size, created_at, updated_at
         FROM members
         ORDER BY jersey_number ASC NULLS LAST, name ASC
     `);
 }
 
-async function upsertMemberInfo({ employee_id, name, jersey_number, uniform_size, department }) {
+async function upsertMemberInfo({ employee_id, name, jersey_number, uniform_size, shoe_size, department }) {
     const cleanEmpId = String(employee_id || '').trim();
     const cleanName = String(name || '').trim();
     const cleanSize = String(uniform_size || '').trim();
+    const cleanShoeSize = String(shoe_size || '').trim();
     const cleanDept = String(department || '').trim();
     const parsedJersey = jersey_number !== '' && jersey_number !== null && jersey_number !== undefined
         ? Number(jersey_number)
@@ -819,17 +826,18 @@ async function upsertMemberInfo({ employee_id, name, jersey_number, uniform_size
     const safeJersey = Number.isInteger(parsedJersey) && parsedJersey >= 0 ? parsedJersey : null;
 
     await pool.query(
-        `INSERT INTO members (employee_id, name, department, jersey_number, uniform_size, updated_at)
-         VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)
+        `INSERT INTO members (employee_id, name, department, jersey_number, uniform_size, shoe_size, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP)
          ON CONFLICT (employee_id) DO UPDATE SET
            name = EXCLUDED.name,
            department = CASE WHEN EXCLUDED.department <> '' THEN EXCLUDED.department ELSE members.department END,
            jersey_number = EXCLUDED.jersey_number,
            uniform_size = EXCLUDED.uniform_size,
+           shoe_size = EXCLUDED.shoe_size,
            updated_at = CURRENT_TIMESTAMP`,
-        [cleanEmpId, cleanName, cleanDept, safeJersey, cleanSize]
+        [cleanEmpId, cleanName, cleanDept, safeJersey, cleanSize, cleanShoeSize]
     );
-    return get(`SELECT employee_id, name, department, jersey_number, uniform_size, created_at, updated_at FROM members WHERE employee_id = ?`, [cleanEmpId]);
+    return get(`SELECT employee_id, name, department, jersey_number, uniform_size, shoe_size, created_at, updated_at FROM members WHERE employee_id = ?`, [cleanEmpId]);
 }
 
 async function deleteMemberInfo(employeeId) {

@@ -301,11 +301,11 @@ app.get('/api/members', async (_req, res) => {
 
 app.post('/api/members', async (req, res) => {
     try {
-        const { employee_id, name, jersey_number, uniform_size, department } = req.body;
+        const { employee_id, name, jersey_number, uniform_size, shoe_size, department } = req.body;
         if (!employee_id || !String(employee_id).trim() || !name || !String(name).trim()) {
             return res.status(400).json({ error: '사번과 성명을 모두 입력해 주세요.' });
         }
-        const member = await db.upsertMemberInfo({ employee_id, name, jersey_number, uniform_size, department });
+        const member = await db.upsertMemberInfo({ employee_id, name, jersey_number, uniform_size, shoe_size, department });
         const members = await db.getAllMembers();
         broadcastEvent('members_updated', { action: 'upserted', employee_id: member.employee_id });
         res.status(201).json({ member, members });
@@ -318,11 +318,11 @@ app.post('/api/members', async (req, res) => {
 app.put('/api/members/:employeeId', async (req, res) => {
     try {
         const employee_id = String(req.params.employeeId || '').trim();
-        const { name, jersey_number, uniform_size, department } = req.body;
+        const { name, jersey_number, uniform_size, shoe_size, department } = req.body;
         if (!employee_id || !name || !String(name).trim()) {
             return res.status(400).json({ error: '사번과 성명을 모두 입력해 주세요.' });
         }
-        const member = await db.upsertMemberInfo({ employee_id, name, jersey_number, uniform_size, department });
+        const member = await db.upsertMemberInfo({ employee_id, name, jersey_number, uniform_size, shoe_size, department });
         const members = await db.getAllMembers();
         broadcastEvent('members_updated', { action: 'updated', employee_id });
         res.json({ member, members });

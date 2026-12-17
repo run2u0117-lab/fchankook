@@ -408,7 +408,8 @@ function renderMembersSection() {
         String(m.name || '').toLowerCase().includes(q) ||
         String(m.employee_id || '').toLowerCase().includes(q) ||
         String(m.jersey_number ?? '').includes(q) ||
-        String(m.uniform_size || '').toLowerCase().includes(q)
+        String(m.uniform_size || '').toLowerCase().includes(q) ||
+        String(m.shoe_size || '').toLowerCase().includes(q)
       )
     : allMembers;
 
@@ -434,12 +435,12 @@ function renderMembersSection() {
       <div class="stat-val">${assignedCount}<span>명</span></div>
     </div>
     <div class="ranking-summary-item">
-      <div class="stat-label">최다 유니폼 사이즈</div>
+      <div class="stat-label">최다 상의 사이즈</div>
       <div class="stat-val">${topSizeEntry ? `${escapeHtml(topSizeEntry[0])}<span> (${topSizeEntry[1]}명)</span>` : '-'}</div>
     </div>
     <div class="ranking-summary-item">
-      <div class="stat-label">내 등번호 / 사이즈</div>
-      <div class="stat-val">${myInfo ? `#${myInfo.jersey_number ?? '-'}<span> / ${escapeHtml(myInfo.uniform_size || '-')}</span>` : '<span>미등록</span>'}</div>
+      <div class="stat-label">내 등번호 / 상의·신발</div>
+      <div class="stat-val">${myInfo ? `#${myInfo.jersey_number ?? '-'}<span> / ${escapeHtml(myInfo.uniform_size || '-')} · ${escapeHtml(myInfo.shoe_size || '-')}</span>` : '<span>미등록</span>'}</div>
     </div>
   `;
 
@@ -460,7 +461,8 @@ function renderMembersSection() {
             <th style="width:90px;text-align:center;">등번호</th>
             <th>성명</th>
             <th>사번</th>
-            <th style="width:110px;text-align:center;">사이즈</th>
+            <th style="width:110px;text-align:center;">상의 사이즈</th>
+            <th style="width:115px;text-align:center;">신발 사이즈</th>
             <th style="width:120px;text-align:right;">관리</th>
           </tr>
         </thead>
@@ -480,6 +482,9 @@ function renderMembersSection() {
                 <td><code class="emp-id-code">${escapeHtml(m.employee_id)}</code></td>
                 <td style="text-align:center;">
                   ${m.uniform_size ? `<span class="size-badge">${escapeHtml(m.uniform_size)}</span>` : '<span class="voter-dept">-</span>'}
+                </td>
+                <td style="text-align:center;">
+                  ${m.shoe_size ? `<span class="size-badge">${escapeHtml(m.shoe_size)}</span>` : '<span class="voter-dept">-</span>'}
                 </td>
                 <td style="text-align:right;white-space:nowrap;">
                   <button type="button" class="btn btn-xs btn-outline" data-edit-member="${escapeHtml(m.employee_id)}">수정</button>
@@ -516,6 +521,8 @@ function openMemberModal(member) {
   empInput.value = isEdit ? member.employee_id || '' : '';
   empInput.readOnly = isEdit;
   document.getElementById('mSize').value = isEdit ? member.uniform_size || '' : '';
+  const shoeEl = document.getElementById('mShoeSize');
+  if (shoeEl) shoeEl.value = isEdit ? member.shoe_size || '' : '';
   document.getElementById('memberModal').classList.remove('hidden');
 }
 
@@ -526,6 +533,7 @@ async function handleMemberSubmit(e) {
   const name = document.getElementById('mName').value.trim();
   const employee_id = document.getElementById('mEmpId').value.trim();
   const uniform_size = document.getElementById('mSize').value.trim();
+  const shoe_size = document.getElementById('mShoeSize')?.value.trim() || '';
 
   if (!employee_id || !name) {
     showToast('사번과 성명을 모두 입력해 주세요.', true);
@@ -542,7 +550,8 @@ async function handleMemberSubmit(e) {
       employee_id,
       name,
       jersey_number: jerseyVal !== '' ? Number(jerseyVal) : null,
-      uniform_size
+      uniform_size,
+      shoe_size
     })
   });
 
