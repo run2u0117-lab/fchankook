@@ -14,6 +14,7 @@
     title: '11:11 경기 포메이션',
     slots: {},
     guests: [],
+    positions: {},
     updated_by: '',
     updated_at: null
   },
@@ -252,6 +253,7 @@ async function fetchFullState() {
         title: data.formation.title || '11:11 경기 포메이션',
         slots: data.formation.slots || {},
         guests: Array.isArray(data.formation.guests) ? data.formation.guests : [],
+        positions: data.formation.positions && typeof data.formation.positions === 'object' ? data.formation.positions : {},
         updated_by: data.formation.updated_by || '',
         updated_at: data.formation.updated_at || null
       };
@@ -353,6 +355,7 @@ function connectSSE() {
           title: f.title || '11:11 경기 포메이션',
           slots: f.slots || {},
           guests: Array.isArray(f.guests) ? f.guests : [],
+          positions: f.positions && typeof f.positions === 'object' ? f.positions : {},
           updated_by: f.updated_by || '',
           updated_at: f.updated_at || null
         };
@@ -516,6 +519,7 @@ function bindFormationEvents() {
   if (select) {
     select.addEventListener('change', () => {
       state.formation.preset = select.value;
+      state.formation.positions = {};
       renderFormationSection();
     });
   }
@@ -524,16 +528,18 @@ function bindFormationEvents() {
     const btn = e.target.closest('[data-formation-preset]');
     if (!btn) return;
     state.formation.preset = btn.dataset.formationPreset;
+    state.formation.positions = {};
     renderFormationSection();
   });
 
   document.getElementById('saveFormationBtn')?.addEventListener('click', saveFormationToServer);
 
   document.getElementById('resetFormationBtn')?.addEventListener('click', () => {
-    if (!confirm('현재 배치된 11명 선발 배정을 모두 초기화할까요?')) return;
+    if (!confirm('현재 배치된 11명 선발 배정과 미세조정 위치를 모두 초기화할까요?')) return;
     state.formation.slots = {};
+    state.formation.positions = {};
     renderFormationSection();
-    showToast('포메이션 배정이 초기화되었습니다. 저장 버튼을 눌러 반영하세요.');
+    showToast('포메이션 배정 및 위치가 초기화되었습니다. 저장 버튼을 눌러 반영하세요.');
   });
 
   document.getElementById('copyFormationTextBtn')?.addEventListener('click', copyFormationLineupText);
@@ -631,6 +637,7 @@ function renderFormationSection() {
   state.formation.preset = presetKey;
   const positions = FORMATION_PRESETS[presetKey];
   const slots = state.formation.slots || {};
+  const customPositions = state.formation.positions || {};
 
   const select = document.getElementById('formationPresetSelect');
   if (select) select.value = presetKey;
@@ -647,6 +654,9 @@ function renderFormationSection() {
     .map((p, idx) => {
       const assigned = slots[String(idx)];
       if (assigned) assignedCount += 1;
+      const customPos = customPositions[String(idx)];
+      const posX = customPos && typeof customPos.x === 'number' ? customPos.x : p.x;
+      const posY = customPos && typeof customPos.y === 'number' ? customPos.y : p.y;
       const circleText = assigned
         ? (assigned.jersey_number !== null && assigned.jersey_number !== undefined && assigned.jersey_number !== ''
             ? String(assigned.jersey_number)
@@ -660,7 +670,7 @@ function renderFormationSection() {
       ].filter(Boolean).join(' ');
 
       return `
-        <button type="button" class="${classes}" style="left:${p.x}%; top:${p.y}%;" data-slot-idx="${idx}" title="${p.pos} 포지션 선수 선택">
+        <button type="button" class="${classes}" style="left:${posX}%; top:${posY}%;" data-slot-idx="${idx}" title="${p.pos} 클릭: 선수 선택 / 드래그: 위치 이동">
           <span class="pitch-node-circle">${escapeHtml(circleText)}</span>
           <span class="pitch-node-pos">${escapeHtml(p.pos)}</span>
           <span class="pitch-node-name">${assigned ? escapeHtml(assigned.name) : '미배정'}</span>
@@ -669,8 +679,73 @@ function renderFormationSection() {
     })
     .join('');
 
+  const pitchBoard = document.getElementById('formationPitchBoard');
   nodesLayer.querySelectorAll('[data-slot-idx]').forEach((btn) => {
-    btn.addEventListener('click', () => openFormationPlayerModal(Number(btn.dataset.slotIdx)));
+    const slotIdx = Number(btn.dataset.slotIdx);
+    let dragging = false;
+    let hasMoved = false;
+    let startX = 0;
+    let startY = 0;
+    let lastX = null;
+    let lastY = null;
+
+    const onPointerMove = (e) => {
+      if (!dragging || !pitchBoard) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (!hasMoved && Math.hypot(dx, dy) > 6) {
+        hasMoved = true;
+        btn.classList.add('is-dragging');
+      }
+      if (!hasMoved) return;
+      if (e.cancelable) e.preventDefault();
+      const rect = pitchBoard.getBoundingClientRect();
+      const pctX = Math.max(6, Math.min(94, ((e.clientX - rect.left) / rect.width) * 100));
+      const pctY = Math.max(6, Math.min(94, ((e.clientY - rect.top) / rect.height) * 100));
+      lastX = Math.round(pctX * 10) / 10;
+      lastY = Math.round(pctY * 10) / 10;
+      btn.style.left = `${lastX}%`;
+      btn.style.top = `${lastY}%`;
+    };
+
+    const onPointerUp = () => {
+      if (!dragging) return;
+      dragging = false;
+      btn.classList.remove('is-dragging');
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+
+      if (hasMoved && lastX !== null && lastY !== null) {
+        if (!state.formation.positions || typeof state.formation.positions !== 'object') {
+          state.formation.positions = {};
+        }
+        state.formation.positions[String(slotIdx)] = { x: lastX, y: lastY };
+      } else {
+        openFormationPlayerModal(slotIdx);
+      }
+    };
+
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      dragging = true;
+      hasMoved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      lastX = null;
+      lastY = null;
+      window.addEventListener('pointermove', onPointerMove, { passive: false });
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerUp);
+    });
+
+    btn.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openFormationPlayerModal(slotIdx);
+      }
+    });
   });
 
   const countEl = document.getElementById('formationAssignedCount');
@@ -682,8 +757,8 @@ function renderFormationSection() {
   const savedMeta = document.getElementById('formationSavedMeta');
   if (savedMeta) {
     savedMeta.textContent = state.formation.updated_by
-      ? `최근 저장: ${state.formation.updated_by}`
-      : '원을 클릭하여 선수를 배정하세요';
+      ? `최근 저장: ${state.formation.updated_by} · 클릭: 선수 배정 / 드래그: 위치 이동`
+      : '원 클릭: 선수 배정 · 드래그: 위치 미세조정';
   }
 
   // 용병 목록 렌더링
@@ -851,6 +926,7 @@ async function saveFormationToServer() {
         title: state.formation.title || '11:11 경기 포메이션',
         slots: state.formation.slots || {},
         guests: state.formation.guests || [],
+        positions: state.formation.positions || {},
         updated_by: state.profile.name || '회원'
       })
     });

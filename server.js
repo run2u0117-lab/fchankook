@@ -743,8 +743,8 @@ app.get('/api/formation', async (_req, res) => {
 
 app.put('/api/formation', async (req, res) => {
     try {
-        const { preset, title, slots, guests, updated_by } = req.body || {};
-        const formation = await db.saveFormationState({ preset, title, slots, guests, updated_by });
+        const { preset, title, slots, guests, positions, updated_by } = req.body || {};
+        const formation = await db.saveFormationState({ preset, title, slots, guests, positions, updated_by });
         broadcastEvent('formation_updated', { preset: formation.preset, updated_by: formation.updated_by });
         res.json(formation);
     } catch (err) {

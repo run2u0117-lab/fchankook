@@ -2765,7 +2765,8 @@ button, input, select, textarea {
   background: none;
   border: none;
   padding: 0;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
   transition: left 0.3s ease, top 0.3s ease, transform 0.16s ease;
   z-index: 3;
 }
@@ -2773,6 +2774,17 @@ button, input, select, textarea {
 .pitch-player-node:hover {
   transform: translate(-50%, -50%) scale(1.08);
   z-index: 6;
+}
+
+.pitch-player-node.is-dragging {
+  cursor: grabbing;
+  transition: none !important;
+  transform: translate(-50%, -50%) scale(1.14);
+  z-index: 12;
+}
+
+.pitch-player-node.is-dragging .pitch-node-circle {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(255, 255, 255, 0.38);
 }
 
 .pitch-node-circle {

@@ -251,9 +251,15 @@ async function _doInitDatabase() {
             title VARCHAR(255) DEFAULT '11:11 경기 포메이션',
             slots_json TEXT NOT NULL DEFAULT '{}',
             guests_json TEXT NOT NULL DEFAULT '[]',
+            positions_json TEXT NOT NULL DEFAULT '{}',
             updated_by VARCHAR(100) DEFAULT '',
             updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
         );
+    `);
+
+    await pool.query(`
+        ALTER TABLE formations
+        ADD COLUMN IF NOT EXISTS positions_json TEXT NOT NULL DEFAULT '{}';
     `);
 
     // 초기 장소 데이터 여부 확인 후 시드
@@ -1224,42 +1230,48 @@ async function getFormationState() {
             title: '11:11 경기 포메이션',
             slots: {},
             guests: [],
+            positions: {},
             updated_by: '',
             updated_at: null
         };
     }
     let slots = {};
     let guests = [];
+    let positions = {};
     try { slots = JSON.parse(row.slots_json || '{}') || {}; } catch (_e) { slots = {}; }
     try { guests = JSON.parse(row.guests_json || '[]') || []; } catch (_e) { guests = []; }
+    try { positions = JSON.parse(row.positions_json || '{}') || {}; } catch (_e) { positions = {}; }
     return {
         preset: row.preset || '4-4-2',
         title: row.title || '11:11 경기 포메이션',
         slots,
         guests,
+        positions,
         updated_by: row.updated_by || '',
         updated_at: row.updated_at || null
     };
 }
 
-async function saveFormationState({ preset, title, slots, guests, updated_by }) {
+async function saveFormationState({ preset, title, slots, guests, positions, updated_by }) {
     const safePreset = String(preset || '4-4-2').trim();
     const safeTitle = String(title || '11:11 경기 포메이션').trim();
     const slotsJson = JSON.stringify(slots && typeof slots === 'object' ? slots : {});
     const guestsJson = JSON.stringify(Array.isArray(guests) ? guests : []);
+    const positionsJson = JSON.stringify(positions && typeof positions === 'object' ? positions : {});
     const safeUpdater = String(updated_by || '').trim();
 
     await pool.query(
-        `INSERT INTO formations (id, preset, title, slots_json, guests_json, updated_by, updated_at)
-         VALUES (1, $1, $2, $3, $4, $5, CURRENT_TIMESTAMP)
+        `INSERT INTO formations (id, preset, title, slots_json, guests_json, positions_json, updated_by, updated_at)
+         VALUES (1, $1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP)
          ON CONFLICT (id) DO UPDATE SET
            preset = EXCLUDED.preset,
            title = EXCLUDED.title,
            slots_json = EXCLUDED.slots_json,
            guests_json = EXCLUDED.guests_json,
+           positions_json = EXCLUDED.positions_json,
            updated_by = EXCLUDED.updated_by,
            updated_at = CURRENT_TIMESTAMP`,
-        [safePreset, safeTitle, slotsJson, guestsJson, safeUpdater]
+        [safePreset, safeTitle, slotsJson, guestsJson, positionsJson, safeUpdater]
     );
     return getFormationState();
 }
