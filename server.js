@@ -645,6 +645,26 @@ app.post('/api/orders', async (req, res) => {
         }
     });
 
+app.patch('/api/orders/:id/status', async (req, res) => {
+    try {
+        const id = parseInt(req.params.id, 10);
+        const status = String((req.body && req.body.status) || '').trim();
+        const validStatuses = ['신청접수', '수령완료'];
+        if (isNaN(id) || !validStatuses.includes(status)) {
+            return res.status(400).json({ error: '유효하지 않은 상태 값입니다. (신청접수, 수령완료)' });
+        }
+        const updated = await db.updateOrderStatus(id, status);
+        if (!updated) {
+            return res.status(404).json({ error: '해당 신청 내역을 찾을 수 없습니다.' });
+        }
+        broadcastEvent('orders_updated', { action: 'status', id, status });
+        res.json({ order: updated });
+    } catch (err) {
+        console.error('[ERROR] PATCH /api/orders/:id/status:', err);
+        res.status(500).json({ error: '상태 변경 중 오류가 발생했습니다.' });
+    }
+});
+
 app.delete('/api/orders/:id', async (req, res) => {
     try {
         const id = parseInt(req.params.id, 10);

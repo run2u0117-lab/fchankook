@@ -2990,9 +2990,16 @@ function renderOrdersSection() {
     const dateStr = order.created_at ? order.created_at.slice(0, 16) : '-';
 
     const safeItemType = escapeHtml(order.item_type).replace(/'/g, "\'");
-    const actionHtml = isMyOrder
-      ? ('<button type="button" class="btn btn-xs btn-outline" style="color:var(--danger); border-color:var(--danger);" onclick="handleCancelOrder(' + order.id + ', \'' + safeItemType + '\')">취소</button>')
-      : '<span class="badge badge-open">접수완료</span>';
+    const currentStatus = order.status === '수령완료' ? '수령완료' : '신청접수';
+    const statusSelectHtml =
+      '<select class="order-status-select ' + (currentStatus === '수령완료' ? 'is-completed' : 'is-received') + '" onchange="handleChangeOrderStatus(' + order.id + ', this.value)" title="신청 상태 변경">' +
+      '  <option value="신청접수"' + (currentStatus === '신청접수' ? ' selected' : '') + '>신청접수</option>' +
+      '  <option value="수령완료"' + (currentStatus === '수령완료' ? ' selected' : '') + '>수령완료</option>' +
+      '</select>';
+    const cancelBtnHtml = isMyOrder
+      ? (' <button type="button" class="btn btn-xs btn-outline" style="color:var(--danger); border-color:var(--danger);" onclick="handleCancelOrder(' + order.id + ', \'' + safeItemType + '\')">취소</button>')
+      : '';
+    const actionHtml = '<div class="order-status-actions">' + statusSelectHtml + cancelBtnHtml + '</div>';
 
     return [
       '<tr>',
@@ -3026,6 +3033,29 @@ function renderOrdersSection() {
     '</table>'
   ].join('');
 }
+
+window.handleChangeOrderStatus = async function(id, status) {
+  try {
+    const res = await fetch('/api/orders/' + id + '/status', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || '상태 변경에 실패했습니다.');
+    }
+    const ordersRes = await fetch('/api/orders');
+    if (ordersRes.ok) {
+      state.orders = await ordersRes.json();
+      renderOrdersSection();
+    }
+    showToast('상태가 [' + status + '](으)로 변경되었습니다.');
+  } catch (err) {
+    showToast(err.message, true);
+    renderOrdersSection();
+  }
+};
 
 window.handleCancelOrder = async function(id, itemType) {
   if (!confirm('[' + itemType + '] 신청을 취소하시겠습니까?')) return;

@@ -2655,6 +2655,32 @@ button, input, select, textarea {
 }
 
 
+.order-status-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.order-status-select {
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--primary-border);
+  background: var(--primary-soft);
+  color: #9a3412;
+  outline: none;
+}
+
+.order-status-select.is-completed {
+  border-color: #bfdbfe;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 /* ===== 회원 정보 테이블 배지 ===== */
 .jersey-badge {
   display: inline-flex;

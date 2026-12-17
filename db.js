@@ -199,7 +199,7 @@ async function _doInitDatabase() {
             name VARCHAR(100) NOT NULL,
             employee_id VARCHAR(100) NOT NULL,
             notes TEXT DEFAULT '',
-            status VARCHAR(50) DEFAULT '신청완료',
+            status VARCHAR(50) DEFAULT '신청접수',
             created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
         );
@@ -255,6 +255,9 @@ async function _doInitDatabase() {
 
     // 기본 동아리 회원 명부(등번호/성명/사번/사이즈) 보장
     await ensureInitialRosterMembers();
+
+    // 기존 용품 신청 상태값 통일 ('신청완료'/'접수완료' -> '신청접수')
+    await pool.query(`UPDATE orders SET status = '신청접수' WHERE status IS NULL OR status IN ('신청완료', '접수완료')`);
 }
 
 async function ensureInitialRosterMembers() {
@@ -1040,10 +1043,18 @@ async function getAllOrders() {
 async function createOrder({ item_type, quantity, size, name, employee_id, notes }) {
     const result = await run(
         `INSERT INTO orders (item_type, quantity, size, name, employee_id, notes, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, '신청완료', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+         VALUES (?, ?, ?, ?, ?, ?, '신청접수', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
         [item_type, quantity, size, name, employee_id, notes || '']
     );
     return get(`SELECT * FROM orders WHERE id = ?`, [result.lastID]);
+}
+
+async function updateOrderStatus(id, status) {
+    await run(
+        `UPDATE orders SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+        [status, id]
+    );
+    return get(`SELECT * FROM orders WHERE id = ?`, [id]);
 }
 
 async function deleteOrder(id, employee_id) {
@@ -1200,6 +1211,7 @@ module.exports = {
     replaceMemberScheduleVotes,
     getAllOrders,
     createOrder,
+    updateOrderStatus,
     deleteOrder,
     getAllPresentations,
     getPresentationById,
