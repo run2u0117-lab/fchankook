@@ -3001,8 +3001,6 @@ function renderOrdersSection() {
       ? ('<span class="order-notes-highlight">' + escapeHtml(order.notes) + '</span>')
       : '<span style="color:var(--text-light);">-</span>';
 
-    const dateStr = order.created_at ? order.created_at.slice(0, 16) : '-';
-
     const safeItemType = escapeHtml(order.item_type).replace(/'/g, "\'");
     const currentStatus = order.status === '수령완료' ? '수령완료' : '신청접수';
     const statusSelectHtml =
@@ -3014,7 +3012,7 @@ function renderOrdersSection() {
       '<button type="button" class="btn btn-xs btn-outline" onclick="openOrderEditModal(' + order.id + ')">수정</button>';
     const deleteBtnHtml =
       '<button type="button" class="btn btn-xs btn-outline" style="color:var(--danger); border-color:var(--danger);" onclick="handleDeleteOrder(' + order.id + ', \'' + safeItemType + '\')">삭제</button>';
-    const actionHtml = '<div class="order-status-actions">' + statusSelectHtml + editBtnHtml + deleteBtnHtml + '</div>';
+    const manageHtml = '<div class="order-status-actions">' + editBtnHtml + deleteBtnHtml + '</div>';
 
     return [
       '<tr>',
@@ -3023,8 +3021,8 @@ function renderOrdersSection() {
       '  <td><span class="order-size-badge" onclick="openSizeChartModal()" style="cursor:pointer;" title="실측 사이즈표 보기">' + escapeHtml(order.size) + '</span></td>',
       '  <td><strong>' + escapeHtml(order.name) + '</strong> <small class="voter-dept">(' + escapeHtml(order.employee_id) + ')' + (isMyOrder ? ' [나]' : '') + '</small></td>',
       '  <td class="order-notes-cell">' + notesHtml + '</td>',
-      '  <td style="font-size:0.8rem; color:var(--text-muted);">' + dateStr + '</td>',
-      '  <td class="order-action-cell">' + actionHtml + '</td>',
+      '  <td style="text-align:center;">' + statusSelectHtml + '</td>',
+      '  <td class="order-action-cell">' + manageHtml + '</td>',
       '</tr>'
     ].join('');
   }).join('');
@@ -3038,8 +3036,8 @@ function renderOrdersSection() {
     '      <th>사이즈</th>',
     '      <th>신청자</th>',
     '      <th>유니폼 마킹 / 옵션</th>',
-    '      <th>신청일시</th>',
-    '      <th style="text-align:right;">상태/관리</th>',
+    '      <th style="text-align:center;">상태</th>',
+    '      <th style="text-align:right;">관리</th>',
     '    </tr>',
     '  </thead>',
     '  <tbody>',
