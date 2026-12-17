@@ -299,6 +299,53 @@ app.get('/api/members', async (_req, res) => {
     }
 });
 
+app.post('/api/members', async (req, res) => {
+    try {
+        const { employee_id, name, jersey_number, uniform_size, department } = req.body;
+        if (!employee_id || !String(employee_id).trim() || !name || !String(name).trim()) {
+            return res.status(400).json({ error: '사번과 성명을 모두 입력해 주세요.' });
+        }
+        const member = await db.upsertMemberInfo({ employee_id, name, jersey_number, uniform_size, department });
+        const members = await db.getAllMembers();
+        broadcastEvent('members_updated', { action: 'upserted', employee_id: member.employee_id });
+        res.status(201).json({ member, members });
+    } catch (err) {
+        console.error('[ERROR] POST /api/members:', err);
+        res.status(500).json({ error: '회원 정보 저장 중 오류가 발생했습니다.' });
+    }
+});
+
+app.put('/api/members/:employeeId', async (req, res) => {
+    try {
+        const employee_id = String(req.params.employeeId || '').trim();
+        const { name, jersey_number, uniform_size, department } = req.body;
+        if (!employee_id || !name || !String(name).trim()) {
+            return res.status(400).json({ error: '사번과 성명을 모두 입력해 주세요.' });
+        }
+        const member = await db.upsertMemberInfo({ employee_id, name, jersey_number, uniform_size, department });
+        const members = await db.getAllMembers();
+        broadcastEvent('members_updated', { action: 'updated', employee_id });
+        res.json({ member, members });
+    } catch (err) {
+        console.error('[ERROR] PUT /api/members/:employeeId:', err);
+        res.status(500).json({ error: '회원 정보 수정 중 오류가 발생했습니다.' });
+    }
+});
+
+app.delete('/api/members/:employeeId', async (req, res) => {
+    try {
+        const employeeId = String(req.params.employeeId || '').trim();
+        if (!employeeId) return res.status(400).json({ error: '유효한 사번이 아닙니다.' });
+        await db.deleteMemberInfo(employeeId);
+        const members = await db.getAllMembers();
+        broadcastEvent('members_updated', { action: 'deleted', employee_id: employeeId });
+        res.json({ members });
+    } catch (err) {
+        console.error('[ERROR] DELETE /api/members/:employeeId:', err);
+        res.status(500).json({ error: '회원 정보 삭제 중 오류가 발생했습니다.' });
+    }
+});
+
 // ===== 로그인 (사번 + 이름 확인) API =====
 app.post('/api/auth/login', async (req, res) => {
     try {

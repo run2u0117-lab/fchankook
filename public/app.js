@@ -8,6 +8,7 @@
   connectedClients: 1,
   profile: loadSessionProfile(),
   members: [],
+  memberSearch: '',
   rankingSearch: '',
   orders: [],
   orderView: 'all',
@@ -175,6 +176,12 @@ function bindStaticEvents() {
 
   document.getElementById('openNewScheduleBtn').addEventListener('click', () => openScheduleModal(null));
   document.getElementById('openNewVenueBtn').addEventListener('click', () => openVenueModal(null));
+  document.getElementById('openNewMemberBtn')?.addEventListener('click', () => openMemberModal(null));
+  document.getElementById('memberForm')?.addEventListener('submit', handleMemberSubmit);
+  document.getElementById('memberSearchInput')?.addEventListener('input', (e) => {
+    state.memberSearch = e.target.value || '';
+    renderMembersSection();
+  });
   document.getElementById('toggleCalendarPickerBtn').addEventListener('click', toggleCalendarPicker);
   document.getElementById('addOptionRowBtn').addEventListener('click', () => appendOptionRow());
 
@@ -208,6 +215,8 @@ function switchTab(tab) {
     renderOrdersSection();
   } else if (tab === 'ranking') {
     renderRankingSection();
+  } else if (tab === 'members') {
+    renderMembersSection();
   } else {
     renderSchedulesSection();
   }
@@ -293,6 +302,19 @@ function connectSSE() {
     await fetchFullState();
   });
 
+  source.addEventListener('members_updated', async (e) => {
+    const payload = JSON.parse(e.data);
+    updatePresence(payload.connectedClients);
+    pulseLiveBadge();
+    try {
+      const res = await fetch('/api/members');
+      if (res.ok) {
+        state.members = await res.json();
+        renderMembersSection();
+      }
+    } catch {}
+  });
+
   source.onerror = () => {
     badge.classList.add('offline');
     statusText.textContent = '재연결 중...';
@@ -330,6 +352,194 @@ function renderAll() {
   renderSchedulesSection();
   renderVenuesSection();
   renderRankingSection();
+  renderMembersSection();
+}
+
+// ===== 회원 정보 (등번호 / 성명 / 사번 / 사이즈) =====
+function renderMembersSection() {
+  const summaryEl = document.getElementById('membersSummaryGrid');
+  const tableEl = document.getElementById('membersTableContainer');
+  if (!summaryEl || !tableEl) return;
+
+  const allMembers = [...(state.members || [])].sort((a, b) => {
+    const aNum = a.jersey_number !== null && a.jersey_number !== undefined && a.jersey_number !== '' ? Number(a.jersey_number) : 99999;
+    const bNum = b.jersey_number !== null && b.jersey_number !== undefined && b.jersey_number !== '' ? Number(b.jersey_number) : 99999;
+    if (aNum !== bNum) return aNum - bNum;
+    return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+  });
+
+  const q = (state.memberSearch || '').trim().toLowerCase();
+  const filtered = q
+    ? allMembers.filter((m) =>
+        String(m.name || '').toLowerCase().includes(q) ||
+        String(m.employee_id || '').toLowerCase().includes(q) ||
+        String(m.jersey_number ?? '').includes(q) ||
+        String(m.uniform_size || '').toLowerCase().includes(q)
+      )
+    : allMembers;
+
+  const assignedCount = allMembers.filter((m) => m.jersey_number !== null && m.jersey_number !== undefined && m.jersey_number !== '').length;
+  const sizeCounts = {};
+  for (const m of allMembers) {
+    if (m.uniform_size) {
+      sizeCounts[m.uniform_size] = (sizeCounts[m.uniform_size] || 0) + 1;
+    }
+  }
+  const topSizeEntry = Object.entries(sizeCounts).sort((a, b) => b[1] - a[1])[0];
+  const myInfo = allMembers.find(
+    (m) => state.profile.employee_id && String(m.employee_id) === String(state.profile.employee_id)
+  );
+
+  summaryEl.innerHTML = `
+    <div class="ranking-summary-item">
+      <div class="stat-label">총 등록 회원</div>
+      <div class="stat-val">${allMembers.length}<span>명</span></div>
+    </div>
+    <div class="ranking-summary-item">
+      <div class="stat-label">등번호 배정</div>
+      <div class="stat-val">${assignedCount}<span>명</span></div>
+    </div>
+    <div class="ranking-summary-item">
+      <div class="stat-label">최다 유니폼 사이즈</div>
+      <div class="stat-val">${topSizeEntry ? `${escapeHtml(topSizeEntry[0])}<span> (${topSizeEntry[1]}명)</span>` : '-'}</div>
+    </div>
+    <div class="ranking-summary-item">
+      <div class="stat-label">내 등번호 / 사이즈</div>
+      <div class="stat-val">${myInfo ? `#${myInfo.jersey_number ?? '-'}<span> / ${escapeHtml(myInfo.uniform_size || '-')}</span>` : '<span>미등록</span>'}</div>
+    </div>
+  `;
+
+  if (filtered.length === 0) {
+    tableEl.innerHTML = `
+      <div class="empty-state">
+        <p>${q ? `'${escapeHtml(q)}'에 해당하는 회원이 없습니다.` : '등록된 회원 정보가 없습니다.'}</p>
+      </div>
+    `;
+    return;
+  }
+
+  tableEl.innerHTML = `
+    <div class="ranking-table-card">
+      <table class="ranking-table members-table">
+        <thead>
+          <tr>
+            <th style="width:90px;text-align:center;">등번호</th>
+            <th>성명</th>
+            <th>사번</th>
+            <th style="width:110px;text-align:center;">사이즈</th>
+            <th style="width:120px;text-align:right;">관리</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filtered.map((m) => {
+            const isMe = state.profile.employee_id && String(m.employee_id) === String(state.profile.employee_id);
+            const hasNum = m.jersey_number !== null && m.jersey_number !== undefined && m.jersey_number !== '';
+            return `
+              <tr class="${isMe ? 'is-current-user' : ''}">
+                <td style="text-align:center;">
+                  ${hasNum ? `<span class="jersey-badge">${escapeHtml(String(m.jersey_number))}</span>` : '<span class="voter-dept">-</span>'}
+                </td>
+                <td>
+                  <strong>${escapeHtml(m.name)}</strong>
+                  ${isMe ? '<span class="badge badge-confirmed" style="margin-left:6px;font-size:0.7rem;padding:1px 7px;">나</span>' : ''}
+                </td>
+                <td><code class="emp-id-code">${escapeHtml(m.employee_id)}</code></td>
+                <td style="text-align:center;">
+                  ${m.uniform_size ? `<span class="size-badge">${escapeHtml(m.uniform_size)}</span>` : '<span class="voter-dept">-</span>'}
+                </td>
+                <td style="text-align:right;white-space:nowrap;">
+                  <button type="button" class="btn btn-xs btn-outline" data-edit-member="${escapeHtml(m.employee_id)}">수정</button>
+                  <button type="button" class="btn btn-xs btn-ghost" data-del-member="${escapeHtml(m.employee_id)}">삭제</button>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  tableEl.querySelectorAll('[data-edit-member]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = state.members.find((m) => String(m.employee_id) === btn.dataset.editMember);
+      if (target) openMemberModal(target);
+    });
+  });
+
+  tableEl.querySelectorAll('[data-del-member]').forEach((btn) => {
+    btn.addEventListener('click', () => deleteMemberItem(btn.dataset.delMember));
+  });
+}
+
+function openMemberModal(member) {
+  const isEdit = Boolean(member);
+  document.getElementById('memberModalTitle').textContent = isEdit ? '회원 정보 수정' : '새 회원 등록';
+  document.getElementById('memberSubmitBtn').textContent = isEdit ? '수정 저장' : '회원 추가';
+  document.getElementById('memberEditOriginalEmpId').value = isEdit ? member.employee_id : '';
+  document.getElementById('mJersey').value = isEdit && member.jersey_number !== null && member.jersey_number !== undefined ? member.jersey_number : '';
+  document.getElementById('mName').value = isEdit ? member.name || '' : '';
+  const empInput = document.getElementById('mEmpId');
+  empInput.value = isEdit ? member.employee_id || '' : '';
+  empInput.readOnly = isEdit;
+  document.getElementById('mSize').value = isEdit ? member.uniform_size || '' : '';
+  document.getElementById('memberModal').classList.remove('hidden');
+}
+
+async function handleMemberSubmit(e) {
+  e.preventDefault();
+  const originalEmpId = document.getElementById('memberEditOriginalEmpId').value.trim();
+  const jerseyVal = document.getElementById('mJersey').value.trim();
+  const name = document.getElementById('mName').value.trim();
+  const employee_id = document.getElementById('mEmpId').value.trim();
+  const uniform_size = document.getElementById('mSize').value.trim();
+
+  if (!employee_id || !name) {
+    showToast('사번과 성명을 모두 입력해 주세요.', true);
+    return;
+  }
+
+  const url = originalEmpId ? `/api/members/${encodeURIComponent(originalEmpId)}` : '/api/members';
+  const method = originalEmpId ? 'PUT' : 'POST';
+
+  const res = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      employee_id,
+      name,
+      jersey_number: jerseyVal !== '' ? Number(jerseyVal) : null,
+      uniform_size
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    showToast(err.error || '회원 정보 저장에 실패했습니다.', true);
+    return;
+  }
+
+  const data = await res.json();
+  state.members = data.members || [];
+  renderMembersSection();
+  closeModal('memberModal');
+  showToast(originalEmpId ? `${name}님 정보가 수정되었습니다.` : `${name}님이 회원 명부에 추가되었습니다.`);
+}
+
+async function deleteMemberItem(employeeId) {
+  const target = state.members.find((m) => String(m.employee_id) === String(employeeId));
+  const label = target ? `${target.name}(${target.employee_id})` : employeeId;
+  if (!confirm(`${label} 회원을 명부에서 삭제하시겠습니까?`)) return;
+
+  const res = await fetch(`/api/members/${encodeURIComponent(employeeId)}`, { method: 'DELETE' });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    showToast(err.error || '회원 삭제에 실패했습니다.', true);
+    return;
+  }
+  const data = await res.json();
+  state.members = data.members || [];
+  renderMembersSection();
+  showToast(`${label} 회원이 삭제되었습니다.`);
 }
 
 // ===== 일정 투표 & 실시간 현황 렌더링 =====

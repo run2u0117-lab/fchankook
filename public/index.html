@@ -103,6 +103,10 @@
             <span class="nav-icon">📍</span>
             <span>활동 장소 안내</span>
           </button>
+          <button type="button" class="nav-tab" data-tab="members">
+            <span class="nav-icon">👥</span>
+            <span>회원 정보</span>
+          </button>
         </nav>
 
         <div class="topbar-actions">
@@ -191,6 +195,26 @@
 
         <!-- 선택된 장소 상세 안내 -->
         <div id="venueDetailContainer"></div>
+      </section>
+
+      <!-- 탭 4: 회원 정보 -->
+      <section id="tab-members" class="tab-panel">
+        <div class="section-header">
+          <div>
+            <h1>👥 회원 정보</h1>
+            <p class="section-subtitle">FC 한국 동아리 회원의 등번호, 성명, 사번 및 유니폼 사이즈 명부입니다.</p>
+          </div>
+          <div class="header-controls">
+            <div class="search-input-wrap">
+              <span class="search-icon">🔍</span>
+              <input type="text" id="memberSearchInput" class="ranking-search-field" placeholder="성명, 사번, 등번호 검색..." />
+            </div>
+            <button type="button" class="btn btn-primary" id="openNewMemberBtn">+ 회원 추가</button>
+          </div>
+        </div>
+
+        <div id="membersSummaryGrid" class="ranking-summary-grid"></div>
+        <div id="membersTableContainer"></div>
       </section>
     
       <!-- 용품 구입 탭 -->
@@ -550,6 +574,50 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" data-close="venueModal">취소</button>
           <button type="submit" class="btn btn-primary">저장하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 모달: 회원 정보 등록/수정 -->
+  <div class="modal-backdrop hidden" id="memberModal">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="memberModalTitle">회원 정보 등록</h3>
+        <button type="button" class="icon-btn" data-close="memberModal">✕</button>
+      </div>
+      <form id="memberForm" class="modal-body">
+        <input type="hidden" id="memberEditOriginalEmpId" />
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="mJersey">등번호</label>
+            <input type="number" id="mJersey" min="0" max="999" placeholder="예: 8" />
+          </div>
+          <div class="form-group flex-1">
+            <label for="mSize">사이즈</label>
+            <select id="mSize">
+              <option value="">선택 안 함</option>
+              <option value="90">90</option>
+              <option value="95">95</option>
+              <option value="100">100</option>
+              <option value="105">105</option>
+              <option value="110">110</option>
+              <option value="115">115</option>
+              <option value="120">120</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="mName">성명 <span class="req">*</span></label>
+          <input type="text" id="mName" required placeholder="예: 홍길동" maxlength="30" />
+        </div>
+        <div class="form-group">
+          <label for="mEmpId">사번 <span class="req">*</span></label>
+          <input type="text" id="mEmpId" required placeholder="예: 21600000" maxlength="30" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="memberModal">취소</button>
+          <button type="submit" class="btn btn-primary" id="memberSubmitBtn">저장하기</button>
         </div>
       </form>
     </div>

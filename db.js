@@ -159,9 +159,21 @@ async function _doInitDatabase() {
             employee_id VARCHAR(100) PRIMARY KEY,
             name VARCHAR(100) NOT NULL,
             department VARCHAR(100) DEFAULT '',
+            jersey_number INTEGER,
+            uniform_size VARCHAR(30) DEFAULT '',
             created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
         );
+    `);
+
+    await pool.query(`
+        ALTER TABLE members
+        ADD COLUMN IF NOT EXISTS jersey_number INTEGER;
+    `);
+
+    await pool.query(`
+        ALTER TABLE members
+        ADD COLUMN IF NOT EXISTS uniform_size VARCHAR(30) DEFAULT '';
     `);
 
     await pool.query(`
@@ -239,6 +251,56 @@ async function _doInitDatabase() {
     // Vercel 서버리스 환경에서 휘발된 구 /uploads/ 임시 사진 레코드 자동 정리
     if (process.env.VERCEL) {
         await pool.query(`DELETE FROM venue_photos WHERE image_url LIKE '/uploads/%'`);
+    }
+
+    // 기본 동아리 회원 명부(등번호/성명/사번/사이즈) 보장
+    await ensureInitialRosterMembers();
+}
+
+async function ensureInitialRosterMembers() {
+    const roster = [
+        [2, '김상훈', '21604103', '110'],
+        [3, '김남호', '21600351', '100'],
+        [4, '이세영', '21603251', '100'],
+        [5, '김범석', '21602972', '110'],
+        [6, '이건휘', '21600954', '110'],
+        [7, '임동근', '21600371', '105'],
+        [8, '김형석', '21200035', '115'],
+        [11, '박제범', '21600276', '110'],
+        [12, '박한형', '21200049', '105'],
+        [13, '강병권', '21603143', '105'],
+        [14, '이춘호', '21600308', '115'],
+        [15, '이재윤', '12345678', '115'],
+        [16, '임동건', '21603165', '115'],
+        [17, '임성연', '20800295', '115'],
+        [19, '백민우', '21601581', '105'],
+        [20, '박정엽', '21100041', '100'],
+        [20, '허영승', 'b2240210', '105'],
+        [23, '이낙규', '21603430', '115'],
+        [23, '정등윤', '20600202', '105'],
+        [26, '장성민', '21400082', '115'],
+        [28, '황규성', '21603496', '105'],
+        [29, '이지훈', '21603431', '110'],
+        [31, '최원우', '21300221', '105'],
+        [33, '김기웅', '21400013', '105'],
+        [54, '최상혁', '21600284', '110'],
+        [66, '장수빈', '21600966', '100'],
+        [73, '장영웅', '20700141', '105'],
+        [77, '김동언', '21600619', '110'],
+        [95, '박준희', '21604078', '115'],
+        [97, '허범석', '21604064', '115'],
+        [99, '정우성', '21602402', '115']
+    ];
+
+    for (const [jerseyNumber, name, employeeId, uniformSize] of roster) {
+        await pool.query(
+            `INSERT INTO members (employee_id, name, jersey_number, uniform_size)
+             VALUES ($1, $2, $3, $4)
+             ON CONFLICT (employee_id) DO UPDATE SET
+               jersey_number = COALESCE(members.jersey_number, EXCLUDED.jersey_number),
+               uniform_size = CASE WHEN members.uniform_size IS NULL OR members.uniform_size = '' THEN EXCLUDED.uniform_size ELSE members.uniform_size END`,
+            [employeeId, name, jerseyNumber, uniformSize]
+        );
     }
 }
 
@@ -736,7 +798,39 @@ async function getAllSchedules() {
 }
 
 async function getAllMembers() {
-    return all(`SELECT employee_id, name, department, created_at, updated_at FROM members ORDER BY name ASC`);
+    return all(`
+        SELECT employee_id, name, department, jersey_number, uniform_size, created_at, updated_at
+        FROM members
+        ORDER BY jersey_number ASC NULLS LAST, name ASC
+    `);
+}
+
+async function upsertMemberInfo({ employee_id, name, jersey_number, uniform_size, department }) {
+    const cleanEmpId = String(employee_id || '').trim();
+    const cleanName = String(name || '').trim();
+    const cleanSize = String(uniform_size || '').trim();
+    const cleanDept = String(department || '').trim();
+    const parsedJersey = jersey_number !== '' && jersey_number !== null && jersey_number !== undefined
+        ? Number(jersey_number)
+        : null;
+    const safeJersey = Number.isInteger(parsedJersey) && parsedJersey >= 0 ? parsedJersey : null;
+
+    await pool.query(
+        `INSERT INTO members (employee_id, name, department, jersey_number, uniform_size, updated_at)
+         VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)
+         ON CONFLICT (employee_id) DO UPDATE SET
+           name = EXCLUDED.name,
+           department = CASE WHEN EXCLUDED.department <> '' THEN EXCLUDED.department ELSE members.department END,
+           jersey_number = EXCLUDED.jersey_number,
+           uniform_size = EXCLUDED.uniform_size,
+           updated_at = CURRENT_TIMESTAMP`,
+        [cleanEmpId, cleanName, cleanDept, safeJersey, cleanSize]
+    );
+    return get(`SELECT employee_id, name, department, jersey_number, uniform_size, created_at, updated_at FROM members WHERE employee_id = ?`, [cleanEmpId]);
+}
+
+async function deleteMemberInfo(employeeId) {
+    return run(`DELETE FROM members WHERE employee_id = ?`, [String(employeeId || '').trim()]);
 }
 
 async function loginMember({ employee_id, name, department }) {
@@ -1085,6 +1179,8 @@ module.exports = {
     pool,
     initDatabase,
     getAllMembers,
+    upsertMemberInfo,
+    deleteMemberInfo,
     loginMember,
     getAllVenues,
     getVenueById,

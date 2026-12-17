@@ -2655,6 +2655,45 @@ button, input, select, textarea {
 }
 
 
+/* ===== 회원 정보 테이블 배지 ===== */
+.jersey-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  color: #9a3412;
+  font-weight: 800;
+  font-size: 0.88rem;
+}
+
+.size-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 0.84rem;
+}
+
+.emp-id-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  background: var(--surface-alt);
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+
 /* ===== 월간 확정 일정 캘린더 대시보드 ===== */
 .monthly-cal-dashboard {
   margin-bottom: 22px;
