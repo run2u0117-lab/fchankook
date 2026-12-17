@@ -342,17 +342,17 @@
                 </div>
               </div>
 
-              <!-- 수량 & 사이즈 -->
+              <!-- 수량 & 사이즈 & 등번호 -->
               <div class="form-row">
-                <div class="form-group flex-1">
+                <div class="form-group" style="flex: 0.7; min-width: 72px;">
                   <label for="orderQuantity">수량 <span class="req">*</span></label>
                   <input type="number" id="orderQuantity" min="1" max="99" value="1" required>
                 </div>
-                <div class="form-group flex-2">
+                <div class="form-group" style="flex: 1.4;">
                   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                     <label for="orderSizeSelect" style="margin-bottom:0;">사이즈 선택 <span class="req">*</span></label>
-                    <button type="button" id="openSizeChartLink" style="font-size:0.78rem; color:var(--primary); font-weight:700; background:none; border:none; cursor:pointer; padding:0; display:flex; align-items:center; gap:2px;">
-                      <span>📏 실측 사이즈표 보기</span>
+                    <button type="button" id="openSizeChartLink" style="font-size:0.76rem; color:var(--primary); font-weight:700; background:none; border:none; cursor:pointer; padding:0; display:flex; align-items:center; gap:2px;">
+                      <span>📏 사이즈표</span>
                     </button>
                   </div>
                   <select id="orderSizeSelect" required>
@@ -365,6 +365,12 @@
                     <option value="115(3XL)">115(3XL)</option>
                     <option value="120(4XL)">120(4XL)</option>
                     <option value="기타">기타 (직접 입력)</option>
+                  </select>
+                </div>
+                <div class="form-group" style="flex: 1.15;">
+                  <label for="orderJerseySelect">등번호 선택 <small id="availableJerseyHint" style="color:var(--primary);font-weight:700;"></small></label>
+                  <select id="orderJerseySelect">
+                    <option value="">-- 등번호 선택 --</option>
                   </select>
                 </div>
               </div>

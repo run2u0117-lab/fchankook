@@ -353,6 +353,40 @@ function renderAll() {
   renderVenuesSection();
   renderRankingSection();
   renderMembersSection();
+  populateAvailableJerseySelect();
+}
+
+function populateAvailableJerseySelect() {
+  const select = document.getElementById('orderJerseySelect');
+  if (!select) return;
+
+  const prevVal = select.value;
+  const takenSet = new Set(
+    (state.members || [])
+      .map((m) => Number(m.jersey_number))
+      .filter((n) => Number.isInteger(n) && n >= 1 && n <= 99)
+  );
+
+  const available = [];
+  for (let num = 1; num <= 99; num++) {
+    if (!takenSet.has(num)) {
+      available.push(num);
+    }
+  }
+
+  const hintEl = document.getElementById('availableJerseyHint');
+  if (hintEl) {
+    hintEl.textContent = `(${available.length}개 가능)`;
+  }
+
+  select.innerHTML = [
+    '<option value="">-- 선택 안 함 --</option>',
+    ...available.map((num) => `<option value="${num}">${num}번</option>`)
+  ].join('');
+
+  if (prevVal && available.includes(Number(prevVal))) {
+    select.value = prevVal;
+  }
 }
 
 // ===== 회원 정보 (등번호 / 성명 / 사번 / 사이즈) =====
@@ -521,6 +555,7 @@ async function handleMemberSubmit(e) {
   const data = await res.json();
   state.members = data.members || [];
   renderMembersSection();
+  populateAvailableJerseySelect();
   closeModal('memberModal');
   showToast(originalEmpId ? `${name}님 정보가 수정되었습니다.` : `${name}님이 회원 명부에 추가되었습니다.`);
 }
@@ -539,6 +574,7 @@ async function deleteMemberItem(employeeId) {
   const data = await res.json();
   state.members = data.members || [];
   renderMembersSection();
+  populateAvailableJerseySelect();
   showToast(`${label} 회원이 삭제되었습니다.`);
 }
 
@@ -2792,10 +2828,14 @@ async function handleOrderSubmit(e) {
   const itemType = itemTypeEl ? itemTypeEl.value : '';
   const quantity = parseInt(document.getElementById('orderQuantity').value, 10);
   const sizeSelect = document.getElementById('orderSizeSelect').value;
+  const jerseySelect = document.getElementById('orderJerseySelect')?.value || '';
   const customSize = document.getElementById('orderCustomSizeInput')?.value.trim() || '';
   const name = state.profile.name || document.getElementById('orderApplicantName').value.trim();
   const employeeId = state.profile.employee_id || document.getElementById('orderApplicantId').value.trim();
-  const notes = document.getElementById('orderNotesInput')?.value.trim() || '';
+  const rawNotes = document.getElementById('orderNotesInput')?.value.trim() || '';
+  const notes = jerseySelect
+    ? (`[등번호: ${jerseySelect}번]` + (rawNotes ? ` ${rawNotes}` : ''))
+    : rawNotes;
 
   if (!itemType) {
     showToast('신청 아이템 유형을 선택해 주세요.', true);
@@ -2851,6 +2891,7 @@ async function handleOrderSubmit(e) {
     // 폼 입력 리셋 (이름, 사번은 유지)
     document.getElementById('orderQuantity').value = '1';
     document.getElementById('orderSizeSelect').value = '';
+    if (document.getElementById('orderJerseySelect')) document.getElementById('orderJerseySelect').value = '';
     document.getElementById('orderCustomSizeGroup')?.classList.add('hidden');
     if (document.getElementById('orderCustomSizeInput')) document.getElementById('orderCustomSizeInput').value = '';
     if (document.getElementById('orderNotesInput')) document.getElementById('orderNotesInput').value = '';
@@ -2871,6 +2912,7 @@ async function handleOrderSubmit(e) {
 
 function renderOrdersSection() {
   syncApplicantInputs();
+  populateAvailableJerseySelect();
   const orders = state.orders || [];
 
   // 1. KPI 지표 렌더링
