@@ -587,7 +587,7 @@
 
   <!-- 모달: 회원 정보 등록/수정 -->
   <div class="modal-backdrop hidden" id="memberModal">
-    <div class="modal-card modal-sm">
+    <div class="modal-card">
       <div class="modal-header">
         <h3 id="memberModalTitle">회원 정보 등록</h3>
         <button type="button" class="icon-btn" data-close="memberModal">✕</button>
@@ -596,13 +596,23 @@
         <input type="hidden" id="memberEditOriginalEmpId" />
         <div class="form-row">
           <div class="form-group flex-1">
-            <label for="mJersey">등번호</label>
-            <input type="number" id="mJersey" min="0" max="999" placeholder="예: 8" />
+            <label for="mName">성명 <span class="req">*</span></label>
+            <input type="text" id="mName" required placeholder="예: 홍길동" maxlength="30" />
           </div>
+          <div class="form-group flex-1">
+            <label for="mEmpId">사번 <span class="req">*</span></label>
+            <input type="text" id="mEmpId" required placeholder="예: 21600000" maxlength="30" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="mJersey">등번호</label>
+          <input type="number" id="mJersey" min="1" max="99" placeholder="예: 8 (1~99)" />
+        </div>
+        <div class="form-row">
           <div class="form-group flex-1">
             <label for="mSize">상의 사이즈</label>
             <select id="mSize">
-              <option value="">선택 안 함</option>
+              <option value="">-- 상의 사이즈 선택 --</option>
               <option value="90">90</option>
               <option value="95">95</option>
               <option value="100">100</option>
@@ -615,7 +625,7 @@
           <div class="form-group flex-1">
             <label for="mShoeSize">신발 사이즈</label>
             <select id="mShoeSize">
-              <option value="">선택 안 함</option>
+              <option value="">-- 신발 사이즈 선택 --</option>
               <option value="250mm">250mm</option>
               <option value="255mm">255mm</option>
               <option value="260mm">260mm</option>
@@ -629,14 +639,6 @@
               <option value="300mm">300mm</option>
             </select>
           </div>
-        </div>
-        <div class="form-group">
-          <label for="mName">성명 <span class="req">*</span></label>
-          <input type="text" id="mName" required placeholder="예: 홍길동" maxlength="30" />
-        </div>
-        <div class="form-group">
-          <label for="mEmpId">사번 <span class="req">*</span></label>
-          <input type="text" id="mEmpId" required placeholder="예: 21600000" maxlength="30" />
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" data-close="memberModal">취소</button>
@@ -666,6 +668,6 @@
     </div>
   </div>
 
-  <script src="/app.js"></script>
+  <script src="/app.js?v=3"></script>
 </body>
 </html>
