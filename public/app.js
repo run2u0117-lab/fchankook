@@ -3437,6 +3437,61 @@ function bindOrdersEvents() {
   // 5. 주문 폼 제출
   document.getElementById('orderForm')?.addEventListener('submit', handleOrderSubmit);
   document.getElementById('orderEditForm')?.addEventListener('submit', handleOrderEditSubmit);
+  document.getElementById('exportOrdersExcelBtn')?.addEventListener('click', exportOrdersToExcel);
+}
+
+function exportOrdersToExcel() {
+  const orders = state.orders || [];
+  const isMine = state.orderView === 'mine';
+  const targetOrders = isMine
+    ? orders.filter((o) => String(o.employee_id) === String(state.profile.employee_id))
+    : orders;
+
+  if (targetOrders.length === 0) {
+    showToast('다운로드할 신청 내역이 없습니다.', true);
+    return;
+  }
+
+  const escapeCsv = (val) => {
+    const str = String(val ?? '');
+    if (/[",\r\n]/.test(str)) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  };
+
+  const headers = ['번호', '신청 항목', '수량', '사이즈', '신청자', '사번', '유니폼 마킹 / 옵션', '상태'];
+  const rows = targetOrders.map((o, idx) => [
+    idx + 1,
+    o.item_type || '',
+    o.quantity || 1,
+    o.size || '',
+    o.name || '',
+    o.employee_id || '',
+    o.notes || '',
+    o.status === '수령완료' ? '수령완료' : '신청접수'
+  ]);
+
+  const csvContent =
+    '\uFEFF' +
+    [headers, ...rows].map((row) => row.map(escapeCsv).join(',')).join('\r\n');
+
+  const now = new Date();
+  const ymd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const fileName = isMine
+    ? `FC한국_내용품신청현황_${ymd}.csv`
+    : `FC한국_용품신청현황_${ymd}.csv`;
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+  showToast(`📥 ${fileName} (${targetOrders.length}건) 다운로드가 시작되었습니다.`);
 }
 
 async function handleOrderSubmit(e) {
